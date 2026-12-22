@@ -151,9 +151,19 @@ extern "C" void core_gl_viewer_set_spot_light(CoreGlViewer* viewer, int enabled)
   ViewportInput::setSpotLightEnabled(viewer->data, enabled != 0);
 }
 
+extern "C" void core_gl_viewer_set_spot_light_intensity(CoreGlViewer* viewer, float intensity) {
+  if (!viewer) return;
+  ViewportInput::setSpotLightIntensity(viewer->data, intensity);
+}
+
 extern "C" void core_gl_viewer_set_point_light(CoreGlViewer* viewer, int enabled) {
   if (!viewer) return;
   ViewportInput::setPointLightEnabled(viewer->data, enabled != 0);
+}
+
+extern "C" void core_gl_viewer_set_point_light_intensity(CoreGlViewer* viewer, float intensity) {
+  if (!viewer) return;
+  ViewportInput::setPointLightIntensity(viewer->data, intensity);
 }
 
 extern "C" void core_gl_viewer_set_point_light_color(CoreGlViewer* viewer, float r, float g,

@@ -1,6 +1,6 @@
 //
 //  ViewController.swift
-//  MacPro — 导入文件夹或 GLB → 左侧模型列表 → 右侧图形 ID / 编辑配件 ID / 导出
+//  MacPro — 导入文件夹或 GLB → 左侧模型列表 → 右侧网格 ID / 编辑配件 ID / 导出
 //
 
 import Cocoa
@@ -52,7 +52,7 @@ final class HeaderChipButton: NSButton {
 
     override var intrinsicContentSize: NSSize {
         let w = label.size(withAttributes: [.font: font as Any]).width
-        return NSSize(width: ceil(w) + 20, height: 26)
+        return NSSize(width: ceil(w) + 18, height: 22)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -140,6 +140,71 @@ final class HeaderChipButton: NSButton {
     }
 }
 
+/// 模型区里的 WASD 方块提示
+final class MoveHintView: NSView {
+    private var pressed: Set<String> = []
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 156, height: 108) }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func setPressed(_ keys: Set<String>) {
+        pressed = keys
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let key: CGFloat = 26
+        let gap: CGFloat = 4
+        let originX = (bounds.width - (key * 3 + gap * 2)) / 2
+        let topY = bounds.height - key
+        drawKey("W", rect: NSRect(x: originX + key + gap, y: topY, width: key, height: key), on: pressed.contains("w"))
+        let bottomY = topY - gap - key
+        drawKey("A", rect: NSRect(x: originX, y: bottomY, width: key, height: key), on: pressed.contains("a"))
+        drawKey("S", rect: NSRect(x: originX + key + gap, y: bottomY, width: key, height: key), on: pressed.contains("s"))
+        drawKey("D", rect: NSRect(x: originX + (key + gap) * 2, y: bottomY, width: key, height: key), on: pressed.contains("d"))
+
+        drawCaption("可用 WASD 调整位置", y: 22)
+        drawCaption("可在 View 中关闭", y: 6)
+        _ = dirtyRect
+    }
+
+    private func drawCaption(_ text: String, y: CGFloat) {
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+            .foregroundColor: NSColor(white: 0.78, alpha: 1),
+        ]
+        let size = text.size(withAttributes: attrs)
+        text.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: y), withAttributes: attrs)
+    }
+
+    private func drawKey(_ title: String, rect: NSRect, on: Bool) {
+        let path = NSBezierPath(roundedRect: rect, xRadius: 5, yRadius: 5)
+        (on ? NSColor(white: 0.92, alpha: 1) : NSColor(white: 1, alpha: 0.10)).setFill()
+        path.fill()
+        NSColor(white: 1, alpha: on ? 0.9 : 0.28).setStroke()
+        path.lineWidth = 1
+        path.stroke()
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+            .foregroundColor: on ? NSColor(white: 0.12, alpha: 1) : NSColor(white: 0.94, alpha: 1),
+        ]
+        let size = title.size(withAttributes: attrs)
+        title.draw(
+            at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2 - 0.5),
+            withAttributes: attrs
+        )
+    }
+}
+
 /// 大方块 + 左/右侧小条，表示侧栏
 final class PanelToggleButton: NSButton {
     enum Side { case left, right }
@@ -159,26 +224,23 @@ final class PanelToggleButton: NSButton {
         isBordered = false
         bezelStyle = .shadowlessSquare
         setButtonType(.momentaryChange)
-        wantsLayer = true
-        layer?.cornerRadius = 5
+        wantsLayer = false
         translatesAutoresizingMaskIntoConstraints = false
-        toolTip = side == .left ? "模型面板" : "图形 ID 面板"
+        toolTip = side == .left ? "模型面板" : "网格 ID 面板"
         setAccessibilityLabel(toolTip)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override var intrinsicContentSize: NSSize { NSSize(width: 28, height: 28) }
+    override var intrinsicContentSize: NSSize { NSSize(width: 16, height: 16) }
 
     override func draw(_ dirtyRect: NSRect) {
-        let bgAlpha: CGFloat = hovering ? 0.18 : 0.10
-        NSColor.white.withAlphaComponent(bgAlpha).setFill()
-        NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 5, yRadius: 5).fill()
-
-        let stroke = NSColor(white: isPanelOpen ? 0.92 : 0.78, alpha: 1)
-        let fill = NSColor(white: isPanelOpen ? 0.76 : 0.58, alpha: isPanelOpen ? 0.95 : 0.82)
-        PanelLayoutIcon.draw(in: bounds, side: side, stroke: stroke, fill: fill)
+        let strokeWhite: CGFloat = hovering ? 1 : (isPanelOpen ? 0.92 : 0.78)
+        let fillWhite: CGFloat = hovering ? 0.88 : (isPanelOpen ? 0.76 : 0.58)
+        let stroke = NSColor(white: strokeWhite, alpha: 1)
+        let fill = NSColor(white: fillWhite, alpha: isPanelOpen || hovering ? 0.95 : 0.82)
+        PanelLayoutIcon.draw(in: bounds, side: side, stroke: stroke, fill: fill, inset: 0.7)
         _ = dirtyRect
     }
 
@@ -207,8 +269,8 @@ final class PanelToggleButton: NSButton {
 }
 
 enum PanelLayoutIcon {
-    static func draw(in bounds: NSRect, side: PanelToggleButton.Side, stroke: NSColor, fill: NSColor) {
-        let box = bounds.insetBy(dx: 6, dy: 6)
+    static func draw(in bounds: NSRect, side: PanelToggleButton.Side, stroke: NSColor, fill: NSColor, inset: CGFloat = 6) {
+        let box = bounds.insetBy(dx: inset, dy: inset)
         let radius: CGFloat = 2.5
         let stripW = max(3.5, box.width * 0.28)
 
@@ -236,7 +298,7 @@ enum PanelLayoutIcon {
         divider.stroke()
     }
 
-    static func image(side: PanelToggleButton.Side, size: CGFloat = 16) -> NSImage {
+    static func image(side: PanelToggleButton.Side, size: CGFloat = 18) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size))
         image.lockFocus()
         let stroke = NSColor(white: 0.82, alpha: 1)
@@ -533,7 +595,7 @@ final class PartInfoTextView: NSTextView {
 
 /// 模型区右侧：配件信息面板，编辑也在这里完成
 final class PartInfoOverlay: NSView, NSTextViewDelegate {
-    private let idCaption = NSTextField(labelWithString: "图形 ID")
+    private let idCaption = NSTextField(labelWithString: "网格 ID")
     private let idBadge = NSView()
     private let idValue = NSTextField(labelWithString: "")
     private let readOnlyLabel = NSTextField(labelWithString: "只读")
@@ -1015,12 +1077,18 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private var torchOn = true
     private var lampOn = true
     private var sunIntensity: Float = 1.0
+    private var torchIntensity: Float = 1.0
+    private var lampIntensity: Float = 1.0
     private var selectedColorIndex = 3
     private var colorChips: [NSButton] = []
     private let animPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let sunSlider = NSSlider(value: 1, minValue: 0, maxValue: 2, target: nil, action: nil)
+    private let torchSlider = NSSlider(value: 1, minValue: 0, maxValue: 4, target: nil, action: nil)
+    private let lampSlider = NSSlider(value: 1, minValue: 0, maxValue: 4, target: nil, action: nil)
 
     private let headerBar = NSView()
+    private let moveHint = MoveHintView(frame: .zero)
+    private var showMoveHint = true
     private let leftSidebar = NSView()
     private let rightSidebar = NSView()
     private let glbTable = NSTableView()
@@ -1052,7 +1120,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private var glbURLs: [URL] = []
     private var currentGlb: URL?
     private var meshNames: [String] = []
-    /// 图形ID → 用户填写的配件ID和信息
+    /// 网格 ID → 用户填写的配件编号和信息
     private var partRecords: [Int: PartRecord] = [:]
     private var selectedMeshId = -1
     private var suppressGlbLoad = false
@@ -1090,6 +1158,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         hud.isBezeled = false
         view.addSubview(hud)
         view.addSubview(partOverlay)
+        view.addSubview(moveHint)
 
         setupSidebars()
         view.addSubview(leftSidebar)
@@ -1112,7 +1181,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             headerBar.topAnchor.constraint(equalTo: view.topAnchor),
             headerBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             headerBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            headerBar.heightAnchor.constraint(equalToConstant: 38),
+            headerBar.heightAnchor.constraint(equalToConstant: 34),
 
             leftSidebar.topAnchor.constraint(equalTo: headerBar.bottomAnchor),
             leftSidebar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -1133,6 +1202,11 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             hud.trailingAnchor.constraint(equalTo: glView.trailingAnchor, constant: -16),
             hud.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -12),
 
+            moveHint.leadingAnchor.constraint(equalTo: glView.leadingAnchor, constant: 16),
+            moveHint.bottomAnchor.constraint(equalTo: glView.bottomAnchor, constant: -36),
+            moveHint.widthAnchor.constraint(equalToConstant: 156),
+            moveHint.heightAnchor.constraint(equalToConstant: 108),
+
             partOverlay.topAnchor.constraint(equalTo: glView.topAnchor, constant: 16),
             partOverlay.trailingAnchor.constraint(equalTo: glView.trailingAnchor, constant: -16),
 
@@ -1149,9 +1223,11 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
 
         applySelectedLampColor()
         applyLightState()
+        glView.dragControlsLight = dragControlsLight
         refreshButtonStates()
         refreshPanelButtons()
         applyPanelVisibility()
+        applyMoveHintVisibility()
     }
 
     override func viewDidLayout() {
@@ -1203,7 +1279,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         animPopup.isHidden = true
         animPopup.translatesAutoresizingMaskIntoConstraints = false
 
-        let importBtn = actionButton("导入", action: #selector(onImport))
+        let importBtn = actionButton("文件", action: #selector(onImport))
         let exportBtn = actionButton("导出", action: #selector(onExport))
 
         let explode = toggleButton("爆炸", action: #selector(onExplode))
@@ -1224,6 +1300,22 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         sunSlider.translatesAutoresizingMaskIntoConstraints = false
         sunSlider.widthAnchor.constraint(equalToConstant: 88).isActive = true
 
+        torchSlider.target = self
+        torchSlider.action = #selector(onTorchIntensityChanged(_:))
+        torchSlider.isContinuous = true
+        torchSlider.controlSize = .small
+        torchSlider.toolTip = "手电强度"
+        torchSlider.translatesAutoresizingMaskIntoConstraints = false
+        torchSlider.widthAnchor.constraint(equalToConstant: 72).isActive = true
+
+        lampSlider.target = self
+        lampSlider.action = #selector(onLampIntensityChanged(_:))
+        lampSlider.isContinuous = true
+        lampSlider.controlSize = .small
+        lampSlider.toolTip = "灯强度"
+        lampSlider.translatesAutoresizingMaskIntoConstraints = false
+        lampSlider.widthAnchor.constraint(equalToConstant: 72).isActive = true
+
         colorChips.removeAll()
         var colorViews: [NSView] = []
         for (i, entry) in lampColors.enumerated() {
@@ -1233,44 +1325,57 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             chip.isBordered = false
             chip.wantsLayer = true
             chip.layer?.backgroundColor = entry.0.cgColor
-            chip.layer?.cornerRadius = 10
+            chip.layer?.cornerRadius = 9
             chip.layer?.borderWidth = 1
             chip.layer?.borderColor = NSColor.white.withAlphaComponent(0.25).cgColor
             chip.tag = i
             chip.target = self
             chip.action = #selector(onColor(_:))
             chip.translatesAutoresizingMaskIntoConstraints = false
-            chip.widthAnchor.constraint(equalToConstant: 20).isActive = true
-            chip.heightAnchor.constraint(equalToConstant: 20).isActive = true
+            chip.widthAnchor.constraint(equalToConstant: 18).isActive = true
+            chip.heightAnchor.constraint(equalToConstant: 18).isActive = true
             colorChips.append(chip)
             colorViews.append(chip)
         }
 
-        let spacer = NSView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        spacer.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let control = toggleButton("控制", action: #selector(onControlLight))
+        control.identifier = NSUserInterfaceItemIdentifier("control")
+        control.toolTip = "拖动时控制灯"
 
-        let tools = NSStackView(views: [importBtn, exportBtn, explode, animPopup, sun, sunSlider, torch, lamp] + colorViews)
-        tools.orientation = .horizontal
-        tools.alignment = .centerY
-        tools.spacing = 6
+        let center = NSStackView(views: [animPopup, explode, sun, sunSlider, torch, torchSlider, lamp, lampSlider] + colorViews + [control])
+        center.orientation = .horizontal
+        center.alignment = .centerY
+        center.spacing = 6
+        center.translatesAutoresizingMaskIntoConstraints = false
 
-        let row = NSStackView(views: [leftPanelBtn, tools, spacer, rightPanelBtn])
-        row.orientation = .horizontal
-        row.alignment = .centerY
-        row.spacing = 12
-        row.translatesAutoresizingMaskIntoConstraints = false
-        headerBar.addSubview(row)
+        headerBar.addSubview(leftPanelBtn)
+        headerBar.addSubview(importBtn)
+        headerBar.addSubview(center)
+        headerBar.addSubview(exportBtn)
+        headerBar.addSubview(rightPanelBtn)
 
         NSLayoutConstraint.activate([
-            leftPanelBtn.widthAnchor.constraint(equalToConstant: 28),
-            leftPanelBtn.heightAnchor.constraint(equalToConstant: 28),
-            rightPanelBtn.widthAnchor.constraint(equalToConstant: 28),
-            rightPanelBtn.heightAnchor.constraint(equalToConstant: 28),
-            row.leadingAnchor.constraint(equalTo: headerBar.leadingAnchor, constant: 10),
-            row.trailingAnchor.constraint(equalTo: headerBar.trailingAnchor, constant: -10),
-            row.centerYAnchor.constraint(equalTo: headerBar.centerYAnchor),
-            row.heightAnchor.constraint(equalToConstant: 28),
+            leftPanelBtn.widthAnchor.constraint(equalToConstant: 16),
+            leftPanelBtn.heightAnchor.constraint(equalToConstant: 16),
+            leftPanelBtn.leadingAnchor.constraint(equalTo: headerBar.leadingAnchor, constant: 10),
+            leftPanelBtn.centerYAnchor.constraint(equalTo: headerBar.centerYAnchor),
+
+            importBtn.leadingAnchor.constraint(equalTo: leftPanelBtn.trailingAnchor, constant: 12),
+            importBtn.centerYAnchor.constraint(equalTo: headerBar.centerYAnchor),
+
+            center.centerXAnchor.constraint(equalTo: headerBar.centerXAnchor),
+            center.centerYAnchor.constraint(equalTo: headerBar.centerYAnchor),
+            center.heightAnchor.constraint(equalToConstant: 22),
+            center.leadingAnchor.constraint(greaterThanOrEqualTo: importBtn.trailingAnchor, constant: 12),
+            center.trailingAnchor.constraint(lessThanOrEqualTo: exportBtn.leadingAnchor, constant: -12),
+
+            rightPanelBtn.widthAnchor.constraint(equalToConstant: 16),
+            rightPanelBtn.heightAnchor.constraint(equalToConstant: 16),
+            rightPanelBtn.trailingAnchor.constraint(equalTo: headerBar.trailingAnchor, constant: -10),
+            rightPanelBtn.centerYAnchor.constraint(equalTo: headerBar.centerYAnchor),
+
+            exportBtn.trailingAnchor.constraint(equalTo: rightPanelBtn.leadingAnchor, constant: -10),
+            exportBtn.centerYAnchor.constraint(equalTo: headerBar.centerYAnchor),
         ])
     }
 
@@ -1279,7 +1384,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         styleSidebar(rightSidebar)
 
         let glbTitle = sectionLabel("模型")
-        let partTitle = sectionLabel("图形 ID")
+        let partTitle = sectionLabel("网格 ID")
         let glbScroll = makeScroll(table: glbTable, rowHeight: 40, id: "glb")
         let partScroll = makeScroll(table: partTable, rowHeight: 36, id: "part")
         partTable.selectionHighlightStyle = .none
@@ -1743,7 +1848,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             count += 1
         }
         guard count > 0 else {
-            hud.stringValue = "JSON 里的图形 ID 和当前模型对不上"
+            hud.stringValue = "JSON 里的网格 ID 和当前模型对不上"
             return
         }
         saveInfos(for: glb)
@@ -1757,10 +1862,10 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
 
     private func parsePartJSON(_ data: Data) -> [Int: PartRecord]? {
         guard let raw = try? JSONSerialization.jsonObject(with: data) else { return nil }
-        if let payload = raw as? [String: Any], let parts = payload["parts"] as? [[String: Any]] {
+        if let parts = raw as? [[String: Any]] {
             return records(fromParts: parts)
         }
-        if let parts = raw as? [[String: Any]] {
+        if let payload = raw as? [String: Any], let parts = payload["parts"] as? [[String: Any]] {
             return records(fromParts: parts)
         }
         if let dict = raw as? [String: Any] {
@@ -1790,9 +1895,9 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             return (fallbackId, PartRecord(partId: "", info: info))
         }
         guard let item = value as? [String: Any] else { return nil }
-        let id = intValue(item["图形ID"]) ?? intValue(item["id"]) ?? fallbackId
+        let id = intValue(item["mesh_id"]) ?? intValue(item["图形ID"]) ?? intValue(item["id"]) ?? fallbackId
         guard let id else { return nil }
-        let partId = item["配件ID"] as? String ?? ""
+        let partId = item["part_number"] as? String ?? item["配件ID"] as? String ?? ""
         let info = item["info"] as? String ?? ""
         return (id, PartRecord(partId: partId, info: info))
     }
@@ -1804,22 +1909,20 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         return nil
     }
 
+    private func partJSONObject(id: Int, record: PartRecord) -> [String: Any] {
+        [
+            "mesh_id": id,
+            "part_number": record.partId,
+            "info": record.info,
+        ]
+    }
+
     private func writeExport(to url: URL) throws {
         var parts: [[String: Any]] = []
         for id in 0..<meshNames.count {
-            let record = partRecords[id] ?? PartRecord()
-            parts.append([
-                "id": id,
-                "图形ID": id,
-                "配件ID": record.partId,
-                "info": record.info,
-            ])
+            parts.append(partJSONObject(id: id, record: partRecords[id] ?? PartRecord()))
         }
-        let payload: [String: Any] = [
-            "model": currentGlb?.lastPathComponent ?? "",
-            "parts": parts,
-        ]
-        let data = try JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])
+        let data = try JSONSerialization.data(withJSONObject: parts, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: url, options: .atomic)
     }
 
@@ -1842,34 +1945,18 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private func loadSavedRecords(for glb: URL) -> [Int: PartRecord] {
         guard let url = infoStoreURL(for: glb),
               let data = try? Data(contentsOf: url),
-              let raw = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+              let parsed = parsePartJSON(data) else {
             return [:]
         }
-        var out: [Int: PartRecord] = [:]
-        for (key, value) in raw {
-            guard let id = Int(key) else { continue }
-            if let info = value as? String {
-                out[id] = PartRecord(partId: "", info: info)
-            } else if let item = value as? [String: Any] {
-                let partId = item["配件ID"] as? String ?? ""
-                let info = item["info"] as? String ?? ""
-                out[id] = PartRecord(partId: partId, info: info)
-            }
-        }
-        return out
+        return parsed
     }
 
     private func saveInfos(for glb: URL) {
         guard let url = infoStoreURL(for: glb) else { return }
-        var obj: [String: [String: Any]] = [:]
-        for (id, record) in partRecords {
-            obj[String(id)] = [
-                "图形ID": id,
-                "配件ID": record.partId,
-                "info": record.info,
-            ]
+        let parts = partRecords.keys.sorted().map { id in
+            partJSONObject(id: id, record: partRecords[id] ?? PartRecord())
         }
-        if let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys]) {
+        if let data = try? JSONSerialization.data(withJSONObject: parts, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: url, options: .atomic)
         }
     }
@@ -1887,7 +1974,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
                 if keepTitles.contains(item.title) { continue }
                 fileMenu.removeItem(item)
             }
-            let importItem = NSMenuItem(title: "导入…", action: #selector(onImport), keyEquivalent: "o")
+            let importItem = NSMenuItem(title: "文件…", action: #selector(onImport), keyEquivalent: "o")
             importItem.target = self
             let exportItem = NSMenuItem(title: "导出…", action: #selector(onExport), keyEquivalent: "e")
             exportItem.target = self
@@ -1903,12 +1990,32 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             let modelItem = NSMenuItem(title: "模型列表", action: #selector(toggleModelPanel), keyEquivalent: "")
             modelItem.target = self
             modelItem.image = PanelLayoutIcon.image(side: .left)
-            let partItem = NSMenuItem(title: "图形 ID 列表", action: #selector(togglePartPanel), keyEquivalent: "")
+            let partItem = NSMenuItem(title: "网格 ID 列表", action: #selector(togglePartPanel), keyEquivalent: "")
             partItem.target = self
             partItem.image = PanelLayoutIcon.image(side: .right)
+            let hintItem = NSMenuItem(title: "方向提示", action: #selector(toggleMoveHint), keyEquivalent: "")
+            hintItem.target = self
             viewMenu.insertItem(modelItem, at: 0)
             viewMenu.insertItem(partItem, at: 1)
-            viewMenu.insertItem(.separator(), at: 2)
+            viewMenu.insertItem(hintItem, at: 2)
+            viewMenu.insertItem(.separator(), at: 3)
+        }
+    }
+
+    @objc private func toggleMoveHint() {
+        setMoveHintVisible(!showMoveHint)
+    }
+
+    private func setMoveHintVisible(_ visible: Bool) {
+        showMoveHint = visible
+        saveUIState()
+        applyMoveHintVisibility()
+    }
+
+    private func applyMoveHintVisibility() {
+        moveHint.isHidden = !showMoveHint
+        if !showMoveHint {
+            moveHint.setPressed([])
         }
     }
 
@@ -1927,6 +2034,10 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         }
         if menuItem.action == #selector(togglePartPanel) {
             menuItem.state = rightOpen ? .on : .off
+            return true
+        }
+        if menuItem.action == #selector(toggleMoveHint) {
+            menuItem.state = showMoveHint ? .on : .off
             return true
         }
         if menuItem.action == #selector(onExport) {
@@ -2066,12 +2177,14 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         if event.type == .keyDown {
             if !event.isARepeat {
                 heldMoveKeys.insert(chars)
+                moveHint.setPressed(heldMoveKeys)
                 startHold { [weak self] in self?.tickHeldMoveKeys() }
             }
             return true
         }
         if event.type == .keyUp {
             heldMoveKeys.remove(chars)
+            moveHint.setPressed(heldMoveKeys)
             if heldMoveKeys.isEmpty { stopHold() }
             return true
         }
@@ -2088,8 +2201,12 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private func tickHeldMoveKeys() {
         if heldMoveKeys.contains("w") { moveForward() }
         if heldMoveKeys.contains("s") { moveBack() }
-        if heldMoveKeys.contains("a") { glView.cameraPan(-1) }
-        if heldMoveKeys.contains("d") { glView.cameraPan(1) }
+        if heldMoveKeys.contains("a") {
+            if dragControlsLight { glView.lightMoveX(-1) } else { glView.cameraPan(-1) }
+        }
+        if heldMoveKeys.contains("d") {
+            if dragControlsLight { glView.lightMoveX(1) } else { glView.cameraPan(1) }
+        }
     }
 
     private func moveForward() {
@@ -2132,9 +2249,38 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         saveUIState()
     }
 
+    @objc private func onTorchIntensityChanged(_ sender: NSSlider) {
+        torchIntensity = Float(sender.doubleValue)
+        glView.setSpotLightIntensity(torchIntensity)
+        if !torchOn {
+            torchOn = true
+            glView.setSpotLightEnabled(true)
+            refreshButtonStates()
+        }
+        saveUIState()
+    }
+
     @objc private func onLamp() {
         lampOn.toggle()
         glView.setPointLightEnabled(lampOn)
+        refreshButtonStates()
+        saveUIState()
+    }
+
+    @objc private func onLampIntensityChanged(_ sender: NSSlider) {
+        lampIntensity = Float(sender.doubleValue)
+        glView.setPointLightIntensity(lampIntensity)
+        if !lampOn {
+            lampOn = true
+            glView.setPointLightEnabled(true)
+            refreshButtonStates()
+        }
+        saveUIState()
+    }
+
+    @objc private func onControlLight() {
+        dragControlsLight.toggle()
+        glView.dragControlsLight = dragControlsLight
         refreshButtonStates()
         saveUIState()
     }
@@ -2265,8 +2411,12 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         glView.setDirLightEnabled(sunOn)
         glView.setDirLightIntensity(sunIntensity)
         glView.setSpotLightEnabled(torchOn)
+        glView.setSpotLightIntensity(torchIntensity)
         glView.setPointLightEnabled(lampOn)
+        glView.setPointLightIntensity(lampIntensity)
         sunSlider.doubleValue = Double(sunIntensity)
+        torchSlider.doubleValue = Double(torchIntensity)
+        lampSlider.doubleValue = Double(lampIntensity)
     }
 
     private func applyPanelVisibility() {
@@ -2302,11 +2452,23 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         if defaults.object(forKey: "MacPro.sunIntensity") != nil {
             sunIntensity = defaults.float(forKey: "MacPro.sunIntensity")
         }
+        if defaults.object(forKey: "MacPro.torchIntensity") != nil {
+            torchIntensity = defaults.float(forKey: "MacPro.torchIntensity")
+        }
+        if defaults.object(forKey: "MacPro.lampIntensity") != nil {
+            lampIntensity = defaults.float(forKey: "MacPro.lampIntensity")
+        }
         if defaults.object(forKey: "MacPro.lampColor") != nil {
             let index = defaults.integer(forKey: "MacPro.lampColor")
             if lampColors.indices.contains(index) {
                 selectedColorIndex = index
             }
+        }
+        if defaults.object(forKey: "MacPro.showMoveHint") != nil {
+            showMoveHint = defaults.bool(forKey: "MacPro.showMoveHint")
+        }
+        if defaults.object(forKey: "MacPro.dragControlsLight") != nil {
+            dragControlsLight = defaults.bool(forKey: "MacPro.dragControlsLight")
         }
         leftPanelWidth = min(panelMaxWidth, max(panelMinWidth, leftPanelWidth))
         rightPanelWidth = min(panelMaxWidth, max(panelMinWidth, rightPanelWidth))
@@ -2322,7 +2484,11 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         defaults.set(torchOn, forKey: "MacPro.torchOn")
         defaults.set(lampOn, forKey: "MacPro.lampOn")
         defaults.set(sunIntensity, forKey: "MacPro.sunIntensity")
+        defaults.set(torchIntensity, forKey: "MacPro.torchIntensity")
+        defaults.set(lampIntensity, forKey: "MacPro.lampIntensity")
         defaults.set(selectedColorIndex, forKey: "MacPro.lampColor")
+        defaults.set(showMoveHint, forKey: "MacPro.showMoveHint")
+        defaults.set(dragControlsLight, forKey: "MacPro.dragControlsLight")
     }
 
     private func refreshButtonStates() {
@@ -2339,10 +2505,16 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             lamp.activeTitleColor = .white
         }
         sunSlider.alphaValue = sunOn ? 1 : 0.4
+        torchSlider.alphaValue = torchOn ? 1 : 0.4
+        lampSlider.alphaValue = lampOn ? 1 : 0.4
         if let explode = chip(id: "explode") {
             explode.setChipTitle(exploded ? "复位" : "爆炸")
             explode.isActive = exploded
             explode.activeTitleColor = exploded ? NSColor.systemYellow : .white
+        }
+        if let control = chip(id: "control") {
+            control.isActive = dragControlsLight
+            control.activeTitleColor = .white
         }
         for (i, chip) in colorChips.enumerated() {
             let selected = i == selectedColorIndex

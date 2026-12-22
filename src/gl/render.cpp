@@ -45,14 +45,15 @@ void applyLightingUniforms(RendererData& data, const glm::vec3& lightPos,
     data.shader.setFloat(base + ".quadratic", 0.0f);
   }
 
-  // 点光源「灯」：再压一档，色卡仍生效；关则清零
+  // 点光源「灯」：再压一档，色卡和强度仍生效；关则清零
   if (data.pointLightEnabled) {
-    const glm::vec3 diffuseColor = lampColor * 0.85f;
-    const glm::vec3 ambientColor = lampColor * 0.05f;
+    const float s = data.pointLightIntensity;
+    const glm::vec3 diffuseColor = lampColor * (0.85f * s);
+    const glm::vec3 ambientColor = lampColor * (0.05f * s);
     data.shader.setVec3("pointLights[3].position", lightPos);
     data.shader.setVec3("pointLights[3].ambient", ambientColor);
     data.shader.setVec3("pointLights[3].diffuse", diffuseColor);
-    data.shader.setVec3("pointLights[3].specular", lampColor * 0.55f);
+    data.shader.setVec3("pointLights[3].specular", lampColor * (0.55f * s));
     data.shader.setFloat("pointLights[3].constant", 1.0f);
     data.shader.setFloat("pointLights[3].linear", 0.09f);
     data.shader.setFloat("pointLights[3].quadratic", 0.032f);
@@ -71,8 +72,9 @@ void applyLightingUniforms(RendererData& data, const glm::vec3& lightPos,
   data.shader.setVec3("spotLight.direction", data.camera.Front);
   data.shader.setVec3("spotLight.ambient", 0.0f, 0.0f, 0.0f);
   if (data.spotLightEnabled) {
-    data.shader.setVec3("spotLight.diffuse", 1.05f, 1.05f, 1.0f);
-    data.shader.setVec3("spotLight.specular", 0.7f, 0.7f, 0.65f);
+    const float s = data.spotLightIntensity;
+    data.shader.setVec3("spotLight.diffuse", 1.05f * s, 1.05f * s, 1.0f * s);
+    data.shader.setVec3("spotLight.specular", 0.7f * s, 0.7f * s, 0.65f * s);
   } else {
     data.shader.setVec3("spotLight.diffuse", 0.0f, 0.0f, 0.0f);
     data.shader.setVec3("spotLight.specular", 0.0f, 0.0f, 0.0f);

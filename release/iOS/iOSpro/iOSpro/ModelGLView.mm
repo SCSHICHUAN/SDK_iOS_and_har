@@ -209,7 +209,8 @@
   const float dx = (float)d.x;
   const float dy = (float)d.y;
   if (_dragControlsLight) {
-    core_gl_viewer_light_drag(_viewer, dx, -dy);
+    const float scale = (float)self.contentScaleFactor;
+    core_gl_viewer_light_drag(_viewer, dx * scale, -dy * scale);
   } else {
     core_gl_viewer_orbit(_viewer, dx, dy);
   }

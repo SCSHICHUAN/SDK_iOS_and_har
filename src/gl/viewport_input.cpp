@@ -69,7 +69,21 @@ void onModelLoaded(RendererData& data) {
   data.pick.clearSelection();
 }
 
+static void clampDistance(RendererData& data) {
+  // 放大不设下限，只留极小正距离，避免相机穿过观察中心。缩小仍限制最远距离。
+  const float minD = 0.02f;
+  const float maxD = data.model.isFbxAsset() ? 20.0f : std::max(data.model.radius() * 20.0f, 20.0f);
+  if (data.distance < minD) data.distance = minD;
+  if (data.distance > maxD) data.distance = maxD;
+}
+
 void resize(RendererData& data, int width, int height) {
+  const bool hadSize = data.width > 1 && data.height > 1;
+  float oldFit = 0.0f;
+  if (hadSize && data.model.loaded() && !data.model.isFbxAsset()) {
+    oldFit = fitDistance(data, worldRadiusOf(data), 1.12f);
+  }
+
   data.width = std::max(width, 1);
   data.height = std::max(height, 1);
   data.arcball.setViewport(data.width, data.height);
@@ -80,7 +94,10 @@ void resize(RendererData& data, int width, int height) {
   if (data.debut.active()) {
     data.debut.setDistance(fit);
     data.distance = fit;
-  } else if (data.distance + 1e-3f < fit) {
+  } else if (!hadSize) {
+    if (data.distance + 1e-3f < fit) data.distance = fit;
+  } else if (std::fabs(data.distance - oldFit) < 1e-2f) {
+    // 仍停在整模进画距离时，跟随新的宽高比；用户已经放大或缩小则保持
     data.distance = fit;
   }
 }
@@ -104,20 +121,14 @@ void pinch(RendererData& data, float scale) {
   if (scale <= 0.0f) return;
   if (data.debut.blocksInput()) return;
   data.distance /= scale;
-  const float minD = data.model.isFbxAsset() ? 1.0f : std::max(data.model.radius() * 0.5f, 0.5f);
-  const float maxD = data.model.isFbxAsset() ? 20.0f : std::max(data.model.radius() * 20.0f, 20.0f);
-  if (data.distance < minD) data.distance = minD;
-  if (data.distance > maxD) data.distance = maxD;
+  clampDistance(data);
 }
 
 void dolly(RendererData& data, float amount) {
   if (data.debut.blocksInput()) return;
   const float step = data.model.isFbxAsset() ? 0.15f : data.model.radius() * 0.15f;
   data.distance -= amount * step;
-  const float minD = data.model.isFbxAsset() ? 1.0f : std::max(data.model.radius() * 0.5f, 0.5f);
-  const float maxD = data.model.isFbxAsset() ? 20.0f : std::max(data.model.radius() * 20.0f, 20.0f);
-  if (data.distance < minD) data.distance = minD;
-  if (data.distance > maxD) data.distance = maxD;
+  clampDistance(data);
 }
 
 namespace {
@@ -152,9 +163,30 @@ void lightMoveZ(RendererData& data, float amount) {
 }
 
 void lightDrag(RendererData& data, float dx, float dy) {
-  const float sens = lightTravelLimit(data) * 0.0015f;
-  data.lightX += dx * sens;
-  data.lightY += dy * sens;
+  // dx/dy 是视口像素。按灯到相机的深度换成世界位移，屏幕上与指针 1:1。
+  data.camera.SetOrbit(glm::vec3(0.0f), data.distance, data.camYaw, data.camPitch);
+  if (std::fabs(data.camPan) > 1e-5f) {
+    glm::vec3 right = data.camera.Right;
+    right.y = 0.0f;
+    if (glm::dot(right, right) > 1e-8f) {
+      right = glm::normalize(right);
+      const glm::vec3 pan = right * data.camPan;
+      data.camera.Position += pan;
+      data.camera.LookAtPoint(pan);
+    }
+  }
+
+  const glm::vec3 light(data.lightX, data.lightY, data.lightZ);
+  float depth = glm::dot(light - data.camera.Position, data.camera.Front);
+  if (depth < 0.05f) depth = std::max(data.distance, 0.05f);
+  const float halfFov = glm::radians(data.camera.Zoom) * 0.5f;
+  const float worldPerPixel =
+      (2.0f * depth * std::tan(halfFov)) / static_cast<float>(std::max(data.height, 1));
+  const glm::vec3 delta =
+      data.camera.Right * (dx * worldPerPixel) + data.camera.Up * (dy * worldPerPixel);
+  data.lightX += delta.x;
+  data.lightY += delta.y;
+  data.lightZ += delta.z;
   clampLight(data);
 }
 
@@ -170,8 +202,16 @@ void setSpotLightEnabled(RendererData& data, bool enabled) {
   data.spotLightEnabled = enabled;
 }
 
+void setSpotLightIntensity(RendererData& data, float intensity) {
+  data.spotLightIntensity = std::max(0.0f, intensity);
+}
+
 void setPointLightEnabled(RendererData& data, bool enabled) {
   data.pointLightEnabled = enabled;
+}
+
+void setPointLightIntensity(RendererData& data, float intensity) {
+  data.pointLightIntensity = std::max(0.0f, intensity);
 }
 
 void setPointLightColor(RendererData& data, float r, float g, float b) {

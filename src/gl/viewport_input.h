@@ -85,8 +85,8 @@ void lightMoveX(RendererData& data, float amount);
 void lightMoveZ(RendererData& data, float amount);
 
 /**
- * 功能：屏幕 XY 拖灯光（范围随模型尺度放大）。
- * 参数：data；dx/dy — 与 orbit 同坐标系
+ * 功能：屏幕 XY 拖灯光，位移与视口像素 1:1。
+ * 参数：data；dx/dy — 视口像素，Y 向上为正
  * 输入：data, dx, dy
  * 返回：无
  */
@@ -109,9 +109,21 @@ void setDirLightIntensity(RendererData& data, float intensity);
 void setSpotLightEnabled(RendererData& data, bool enabled);
 
 /**
+ * 功能：设置聚光灯（手电）强度。
+ * 参数：intensity — ≥0，1 为默认亮度
+ */
+void setSpotLightIntensity(RendererData& data, float intensity);
+
+/**
  * 功能：开关点光源（灯）。
  */
 void setPointLightEnabled(RendererData& data, bool enabled);
+
+/**
+ * 功能：设置点光源（灯）强度。
+ * 参数：intensity — ≥0，1 为默认亮度
+ */
+void setPointLightIntensity(RendererData& data, float intensity);
 
 /**
  * 功能：设置点光源颜色（色卡 RGB，0~1）。

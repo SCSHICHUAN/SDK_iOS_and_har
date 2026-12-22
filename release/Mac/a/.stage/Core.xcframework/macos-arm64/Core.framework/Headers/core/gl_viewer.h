@@ -189,10 +189,22 @@ void core_gl_viewer_set_dir_light_intensity(CoreGlViewer* viewer, float intensit
 void core_gl_viewer_set_spot_light(CoreGlViewer* viewer, int enabled);
 
 /**
+ * 功能：设置聚光灯（手电）强度。
+ * 参数：intensity — ≥0，1 为默认亮度；关灯时仍可改，下次开启生效
+ */
+void core_gl_viewer_set_spot_light_intensity(CoreGlViewer* viewer, float intensity);
+
+/**
  * 功能：开关点光源（灯）。
  * 参数：enabled — 非 0 开；0 关
  */
 void core_gl_viewer_set_point_light(CoreGlViewer* viewer, int enabled);
+
+/**
+ * 功能：设置点光源（灯）强度。
+ * 参数：intensity — ≥0，1 为默认亮度；关灯时仍可改，下次开启生效
+ */
+void core_gl_viewer_set_point_light_intensity(CoreGlViewer* viewer, float intensity);
 
 /**
  * 功能：设置点光源颜色（色卡，RGB 0~1）。

@@ -168,6 +168,10 @@
   if (_viewer) core_gl_viewer_light_move_z(_viewer, amount);
 }
 
+- (void)lightMoveX:(float)amount {
+  if (_viewer) core_gl_viewer_light_move_x(_viewer, amount);
+}
+
 - (void)explode {
   if (_viewer) core_gl_viewer_explode(_viewer, 1.0f);
 }
@@ -218,8 +222,16 @@
   if (_viewer) core_gl_viewer_set_spot_light(_viewer, enabled ? 1 : 0);
 }
 
+- (void)setSpotLightIntensity:(float)intensity {
+  if (_viewer) core_gl_viewer_set_spot_light_intensity(_viewer, intensity);
+}
+
 - (void)setPointLightEnabled:(BOOL)enabled {
   if (_viewer) core_gl_viewer_set_point_light(_viewer, enabled ? 1 : 0);
+}
+
+- (void)setPointLightIntensity:(float)intensity {
+  if (_viewer) core_gl_viewer_set_point_light_intensity(_viewer, intensity);
 }
 
 - (void)setPointLightColorR:(float)r g:(float)g b:(float)b {
@@ -243,7 +255,8 @@
   _lastDrag = p;
   if (fabsf(dx) + fabsf(dy) > 0.4f) _dragged = YES;
   if (_dragControlsLight) {
-    core_gl_viewer_light_drag(_viewer, dx, -dy);
+    const float scale = (float)[self backingScale];
+    core_gl_viewer_light_drag(_viewer, dx * scale, -dy * scale);
   } else {
     core_gl_viewer_orbit(_viewer, dx, dy);
   }

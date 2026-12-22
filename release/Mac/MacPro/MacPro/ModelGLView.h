@@ -8,6 +8,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)dolly:(float)amount;
 - (void)cameraPan:(float)amount;
 - (void)lightDolly:(float)amount;
+- (void)lightMoveX:(float)amount;
 - (void)explode;
 - (void)implode;
 /// 屏幕点选取（左上原点，与 UIKit 一致）；返回 mesh 下标，未中 -1。
@@ -20,7 +21,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setDirLightEnabled:(BOOL)enabled;
 - (void)setDirLightIntensity:(float)intensity;
 - (void)setSpotLightEnabled:(BOOL)enabled;
+- (void)setSpotLightIntensity:(float)intensity;
 - (void)setPointLightEnabled:(BOOL)enabled;
+- (void)setPointLightIntensity:(float)intensity;
 - (void)setPointLightColorR:(float)r g:(float)g b:(float)b;
 @property (nonatomic, assign) BOOL dragControlsLight;
 
