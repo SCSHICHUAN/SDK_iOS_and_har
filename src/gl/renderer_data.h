@@ -13,6 +13,7 @@
 #include "camera.h"
 #include "debut_sequence.h"
 #include "explode.h"
+#include "face_camera.h"
 #include "inertia.h"
 #include "model.h"
 #include "pick.h"
@@ -32,6 +33,7 @@ class RendererData {
   DebutSequence debut;       // 加载后入场（推进 + 自转）
   Explode explode;           // 爆炸视图
   Pick pick;                 // 点击选取
+  FaceCamera faceCamera;     // 选中后是否把整模转到该零件正对相机
 
   unsigned int lightCubeVAO = 0;  // 灯标记几何
   unsigned int lightCubeVBO = 0;

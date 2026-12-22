@@ -218,9 +218,22 @@ void core_gl_viewer_set_point_light_color(CoreGlViewer* viewer, float r, float g
 void core_gl_viewer_camera_pan(CoreGlViewer* viewer, float amount);
 
 /**
- * 功能：爆炸视图（easeOut）。factor 为相对半径倍数，常用 1。
+ * 功能：爆炸视图（easeOut）。factor 为离开原位的距离倍数，常用 1；0 表示不离开。
+ * 参数：factor — <0 时按 1
  */
 void core_gl_viewer_explode(CoreGlViewer* viewer, float factor);
+
+/**
+ * 功能：设置爆炸距离倍数。已爆炸时立刻更新拉开距离。
+ * 参数：factor — ≥0，相对零件预设位移；1 为默认距离
+ */
+void core_gl_viewer_set_explode_factor(CoreGlViewer* viewer, float factor);
+
+/**
+ * 功能：当前爆炸距离倍数。
+ * 返回：倍数；viewer 为空 → 1
+ */
+float core_gl_viewer_explode_factor(CoreGlViewer* viewer);
 
 /**
  * 功能：爆炸复位（合拢）。
@@ -248,6 +261,18 @@ void core_gl_viewer_clear_selection(CoreGlViewer* viewer);
  * 参数：meshIndex — [0, mesh_count)；非法则清选取
  */
 void core_gl_viewer_select(CoreGlViewer* viewer, int meshIndex);
+
+/**
+ * 功能：开关「自动转动」：选中后是否把整模转到该零件对应位置。
+ * 参数：enabled — 非 0 开，选中后整模转到该零件法线指向相机；0 关，选中不带动模型。
+ */
+void core_gl_viewer_set_face_camera(CoreGlViewer* viewer, int enabled);
+
+/**
+ * 功能：查询「选中网格正对相机」是否开启。
+ * 返回：开启 → 1；关闭 / viewer 为空 → 0
+ */
+int core_gl_viewer_face_camera_enabled(CoreGlViewer* viewer);
 
 /**
  * 功能：当前模型 mesh 数量（load 后有效）。

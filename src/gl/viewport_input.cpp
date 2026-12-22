@@ -67,6 +67,7 @@ void onModelLoaded(RendererData& data) {
   data.explode.prepare(data.model);
   data.pick.prepare(data.model);
   data.pick.clearSelection();
+  data.faceCamera.prepare(data.model);
 }
 
 static void clampDistance(RendererData& data) {
@@ -104,6 +105,7 @@ void resize(RendererData& data, int width, int height) {
 
 void orbit(RendererData& data, float dx, float dy) {
   if (data.debut.blocksInput()) return;  // 进场不可打断
+  data.faceCamera.cancel();
   data.inertia.move(dx, dy);
 }
 

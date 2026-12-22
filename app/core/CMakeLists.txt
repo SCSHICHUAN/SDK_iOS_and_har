@@ -45,7 +45,7 @@ target_include_directories(core
 #   gl/Interface/           gl_viewer.cpp, gl_platform.h
 #   gl/viewport_controls/   camera.h, arcball.h
 #   gl/model_load/          mesh/model/animation/animator/debut
-#   gl/interaction/         explode/pick/ray
+#   gl/interaction/         explode/pick/face_camera/ray
 #   gl/                     render/renderer_data/shader, shaders/, models/
 option(CORE_ENABLE_GL "Build GLES model viewer into core.a" OFF)
 if(CORE_ENABLE_GL)
@@ -78,6 +78,7 @@ if(CORE_ENABLE_GL)
     "${SDK_SRC_ROOT}/gl/model_load/animator.cpp"
     "${SDK_SRC_ROOT}/gl/interaction/explode.cpp"
     "${SDK_SRC_ROOT}/gl/interaction/pick.cpp"
+    "${SDK_SRC_ROOT}/gl/interaction/face_camera.cpp"
     "${CORE_GL_EMBEDDED_SHADERS_H}"
   )
   target_include_directories(core

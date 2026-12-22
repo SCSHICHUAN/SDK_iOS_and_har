@@ -55,6 +55,7 @@ void RendererData::destroy() {
   lightCubeVAO = lightCubeVBO = 0;
   explode.clear();
   pick.clear();
+  faceCamera.clear();
   model.destroy();
   lampShader.destroy();
   shader.destroy();

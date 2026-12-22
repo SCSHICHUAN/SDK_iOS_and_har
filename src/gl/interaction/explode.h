@@ -30,8 +30,10 @@ class Explode {
   static constexpr float kDefaultDistance = 1.0f;  // 相对整模半径的倍数
 
   bool active() const { return active_; }
-  /** 当前爆炸量 0=合拢 … 1=完全拉开（已 ease） */
+  /** 当前爆炸量 0=合拢 … factor=完全拉开（已 ease） */
   float amount() const { return amount_; }
+  /** 目标爆炸距离倍数（相对零件预设位移） */
+  float factor() const { return factor_; }
   bool prepared() const { return !parts_.empty(); }
   int partCount() const { return static_cast<int>(parts_.size()); }
 
@@ -41,19 +43,36 @@ class Explode {
    */
   void prepare(const Model& model);
 
-  /** 拉开到 factor（相对半径倍数，默认 1） */
+  /** 拉开到 factor（相对半径倍数，默认 1）。0 表示不离开原位 */
   void explode(float factor = kDefaultDistance, float durationSec = kDefaultDurationSec) {
+    if (parts_.empty()) return;
+    factor_ = std::max(factor, 0.0f);
+    active_ = true;
+    t_ = 0.0f;
+    duration_ = std::max(durationSec, 0.05f);
+    amount0_ = amount_;
+    amount1_ = factor_;
+  }
+
+  /**
+   * 功能：设置爆炸距离倍数。已拉开时立刻改到新距离，合拢时只记下下次爆炸用。
+   */
+  void setFactor(float factor) {
+    factor_ = std::max(factor, 0.0f);
+    if (amount1_ > 1e-5f) {
+      active_ = false;
+      amount_ = amount0_ = amount1_ = factor_;
+    }
+  }
+
+  /** 收回到合拢。保留当前距离倍数，下次爆炸仍用它 */
+  void implode(float durationSec = kDefaultDurationSec) {
     if (parts_.empty()) return;
     active_ = true;
     t_ = 0.0f;
     duration_ = std::max(durationSec, 0.05f);
     amount0_ = amount_;
-    amount1_ = std::max(factor, 0.0f);
-  }
-
-  /** 收回到合拢 */
-  void implode(float durationSec = kDefaultDurationSec) {
-    explode(0.0f, durationSec);
+    amount1_ = 0.0f;
   }
 
   void tick(float dt) {
@@ -92,6 +111,7 @@ class Explode {
     reset();
     parts_.clear();
     modelRadius_ = 1.0f;
+    factor_ = kDefaultDistance;
   }
 
  private:
@@ -112,6 +132,7 @@ class Explode {
   float amount0_ = 0.0f;
   float amount1_ = 0.0f;
   float amount_ = 0.0f;
+  float factor_ = kDefaultDistance;
   float modelRadius_ = 1.0f;
   std::vector<Part> parts_;
 };

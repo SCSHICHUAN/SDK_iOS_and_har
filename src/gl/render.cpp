@@ -144,16 +144,26 @@ void Render::frame(RendererData& data, const std::map<int, glm::mat4>* boneMatri
     }
   }
 
+  data.explode.tick(dt);
+  const glm::mat4 preModel =
+      glm::rotate(glm::mat4(1.0f), debutYaw, glm::vec3(0.0f, 1.0f, 0.0f)) *
+      glm::scale(glm::mat4(1.0f), glm::vec3(drawScale)) *
+      glm::translate(glm::mat4(1.0f), -center);
+  // 「自动转动」开启时，选中零件会把整模转到该零件正对相机；关闭时选中只高亮
+  if (!data.debut.active()) {
+    const Explode* faceEx = data.explode.prepared() ? &data.explode : nullptr;
+    if (data.faceCamera.tick(dt, data.arcball, preModel, data.camera.Position,
+                             data.pick.selected(), faceEx)) {
+      data.inertia.reset();
+    }
+  }
+
   float idx = 0.0f, idy = 0.0f;
-  if (!data.debut.active() && data.inertia.tick(idx, idy)) {
+  if (!data.debut.active() && !data.faceCamera.animating() && data.inertia.tick(idx, idy)) {
     data.arcball.drag(idx, idy, data.camera.Right, data.camera.Up);
   }
 
-  glm::mat4 model(1.0f);
-  model = data.arcball.rotationMatrix() *
-          glm::rotate(glm::mat4(1.0f), debutYaw, glm::vec3(0.0f, 1.0f, 0.0f)) *
-          glm::scale(glm::mat4(1.0f), glm::vec3(drawScale)) *
-          glm::translate(glm::mat4(1.0f), -center);
+  glm::mat4 model = data.arcball.rotationMatrix() * preModel;
 
   glm::mat4 view = data.camera.GetViewMatrix();
   const float aspect = static_cast<float>(data.width) / static_cast<float>(data.height);
@@ -168,8 +178,6 @@ void Render::frame(RendererData& data, const std::map<int, glm::mat4>* boneMatri
   if (data.pointLightEnabled) {
     drawLightCube(data, projection, view, lightPos, lampColor);
   }
-
-  data.explode.tick(dt);
 
   data.shader.use();
   data.shader.setMat4("projection", projection);

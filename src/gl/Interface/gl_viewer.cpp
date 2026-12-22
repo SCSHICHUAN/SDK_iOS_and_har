@@ -182,7 +182,20 @@ extern "C" void core_gl_viewer_explode(CoreGlViewer* viewer, float factor) {
   if (!viewer->data.explode.prepared()) {
     viewer->data.explode.prepare(viewer->data.model);
   }
-  viewer->data.explode.explode(factor > 1e-4f ? factor : 1.0f);
+  viewer->data.explode.explode(factor < 0.0f ? 1.0f : factor);
+}
+
+extern "C" void core_gl_viewer_set_explode_factor(CoreGlViewer* viewer, float factor) {
+  if (!viewer) return;
+  if (!viewer->data.explode.prepared() && viewer->data.model.loaded()) {
+    viewer->data.explode.prepare(viewer->data.model);
+  }
+  viewer->data.explode.setFactor(factor < 0.0f ? 0.0f : factor);
+}
+
+extern "C" float core_gl_viewer_explode_factor(CoreGlViewer* viewer) {
+  if (!viewer) return 1.0f;
+  return viewer->data.explode.factor();
 }
 
 extern "C" void core_gl_viewer_implode(CoreGlViewer* viewer) {
@@ -194,6 +207,9 @@ extern "C" int core_gl_viewer_pick(CoreGlViewer* viewer, float sx, float sy) {
   if (!viewer || !viewer->data.model.loaded()) return -1;
   if (!viewer->data.pick.prepared()) {
     viewer->data.pick.prepare(viewer->data.model);
+  }
+  if (!viewer->data.faceCamera.prepared()) {
+    viewer->data.faceCamera.prepare(viewer->data.model);
   }
   const glm::mat4 viewProj = viewer->data.lastProj * viewer->data.lastView;
   const glm::mat4 invVP = glm::inverse(viewProj);
@@ -219,12 +235,26 @@ extern "C" void core_gl_viewer_select(CoreGlViewer* viewer, int meshIndex) {
   if (!viewer->data.pick.prepared() && viewer->data.model.loaded()) {
     viewer->data.pick.prepare(viewer->data.model);
   }
+  if (!viewer->data.faceCamera.prepared() && viewer->data.model.loaded()) {
+    viewer->data.faceCamera.prepare(viewer->data.model);
+  }
   const int n = static_cast<int>(viewer->data.model.meshes.size());
   if (meshIndex < 0 || meshIndex >= n) {
     viewer->data.pick.clearSelection();
     return;
   }
   viewer->data.pick.setSelected(meshIndex);
+}
+
+extern "C" void core_gl_viewer_set_face_camera(CoreGlViewer* viewer, int enabled) {
+  if (!viewer) return;
+  viewer->data.faceCamera.setEnabled(enabled != 0);
+  if (enabled == 0) viewer->data.faceCamera.cancel();
+}
+
+extern "C" int core_gl_viewer_face_camera_enabled(CoreGlViewer* viewer) {
+  if (!viewer) return 0;
+  return viewer->data.faceCamera.enabled() ? 1 : 0;
 }
 
 extern "C" int core_gl_viewer_mesh_count(CoreGlViewer* viewer) {

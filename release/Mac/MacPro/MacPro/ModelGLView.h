@@ -9,7 +9,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)cameraPan:(float)amount;
 - (void)lightDolly:(float)amount;
 - (void)lightMoveX:(float)amount;
-- (void)explode;
+- (void)explode:(float)factor;
+- (void)setExplodeFactor:(float)factor;
 - (void)implode;
 /// 屏幕点选取（左上原点，与 UIKit 一致）；返回 mesh 下标，未中 -1。
 - (NSInteger)pickAtX:(CGFloat)x y:(CGFloat)y;
@@ -26,6 +27,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setPointLightIntensity:(float)intensity;
 - (void)setPointLightColorR:(float)r g:(float)g b:(float)b;
 @property (nonatomic, assign) BOOL dragControlsLight;
+@property (nonatomic, assign) BOOL faceCameraEnabled;
 
 - (NSInteger)animationCount;
 - (NSArray<NSString *> *)animationNames;

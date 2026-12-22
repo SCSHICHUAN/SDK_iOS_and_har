@@ -1073,6 +1073,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private var holdTick: (() -> Void)?
     private var dragControlsLight = false
     private var exploded = false
+    private var explodeFactor: Float = 1.0
     private var sunOn = true
     private var torchOn = true
     private var lampOn = true
@@ -1082,6 +1083,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private var selectedColorIndex = 3
     private var colorChips: [NSButton] = []
     private let animPopup = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let explodeSlider = NSSlider(value: 1, minValue: 0, maxValue: 3, target: nil, action: nil)
     private let sunSlider = NSSlider(value: 1, minValue: 0, maxValue: 2, target: nil, action: nil)
     private let torchSlider = NSSlider(value: 1, minValue: 0, maxValue: 4, target: nil, action: nil)
     private let lampSlider = NSSlider(value: 1, minValue: 0, maxValue: 4, target: nil, action: nil)
@@ -1089,6 +1091,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private let headerBar = NSView()
     private let moveHint = MoveHintView(frame: .zero)
     private var showMoveHint = true
+    private var autoRotateOn = true
     private let leftSidebar = NSView()
     private let rightSidebar = NSView()
     private let glbTable = NSTableView()
@@ -1148,6 +1151,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         view.addSubview(headerBar)
 
         glView.translatesAutoresizingMaskIntoConstraints = false
+        glView.faceCameraEnabled = autoRotateOn
         view.addSubview(glView)
 
         hud.translatesAutoresizingMaskIntoConstraints = false
@@ -1223,7 +1227,9 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
 
         applySelectedLampColor()
         applyLightState()
+        explodeSlider.doubleValue = Double(explodeFactor)
         glView.dragControlsLight = dragControlsLight
+        glView.faceCameraEnabled = autoRotateOn
         refreshButtonStates()
         refreshPanelButtons()
         applyPanelVisibility()
@@ -1285,6 +1291,14 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         let explode = toggleButton("爆炸", action: #selector(onExplode))
         explode.identifier = NSUserInterfaceItemIdentifier("explode")
 
+        explodeSlider.target = self
+        explodeSlider.action = #selector(onExplodeFactorChanged(_:))
+        explodeSlider.isContinuous = true
+        explodeSlider.controlSize = .small
+        explodeSlider.toolTip = "爆炸距离"
+        explodeSlider.translatesAutoresizingMaskIntoConstraints = false
+        explodeSlider.widthAnchor.constraint(equalToConstant: 88).isActive = true
+
         let sun = toggleButton("太阳", action: #selector(onSun))
         sun.identifier = NSUserInterfaceItemIdentifier("sun")
         let torch = toggleButton("手电", action: #selector(onTorch))
@@ -1342,7 +1356,11 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         control.identifier = NSUserInterfaceItemIdentifier("control")
         control.toolTip = "拖动时控制灯"
 
-        let center = NSStackView(views: [animPopup, explode, sun, sunSlider, torch, torchSlider, lamp, lampSlider] + colorViews + [control])
+        let autoRotate = toggleButton("自动转动", action: #selector(onAutoRotate))
+        autoRotate.identifier = NSUserInterfaceItemIdentifier("autoRotate")
+        autoRotate.toolTip = "开启后选中零件会转到对应位置"
+
+        let center = NSStackView(views: [animPopup, explode, explodeSlider, sun, sunSlider, torch, torchSlider, lamp, lampSlider] + colorViews + [control, autoRotate])
         center.orientation = .horizontal
         center.alignment = .centerY
         center.spacing = 6
@@ -2219,8 +2237,16 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
 
     @objc private func onExplode() {
         exploded.toggle()
-        if exploded { glView.explode() } else { glView.implode() }
+        if exploded { glView.explode(explodeFactor) } else { glView.implode() }
         refreshButtonStates()
+        saveUIState()
+    }
+
+    @objc private func onExplodeFactorChanged(_ sender: NSSlider) {
+        explodeFactor = Float(sender.doubleValue)
+        if exploded {
+            glView.setExplodeFactor(explodeFactor)
+        }
         saveUIState()
     }
 
@@ -2281,6 +2307,13 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     @objc private func onControlLight() {
         dragControlsLight.toggle()
         glView.dragControlsLight = dragControlsLight
+        refreshButtonStates()
+        saveUIState()
+    }
+
+    @objc private func onAutoRotate() {
+        autoRotateOn.toggle()
+        glView.faceCameraEnabled = autoRotateOn
         refreshButtonStates()
         saveUIState()
     }
@@ -2470,6 +2503,12 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         if defaults.object(forKey: "MacPro.dragControlsLight") != nil {
             dragControlsLight = defaults.bool(forKey: "MacPro.dragControlsLight")
         }
+        if defaults.object(forKey: "MacPro.explodeFactor") != nil {
+            explodeFactor = min(3, max(0, defaults.float(forKey: "MacPro.explodeFactor")))
+        }
+        if defaults.object(forKey: "MacPro.selectRotateOn") != nil {
+            autoRotateOn = defaults.bool(forKey: "MacPro.selectRotateOn")
+        }
         leftPanelWidth = min(panelMaxWidth, max(panelMinWidth, leftPanelWidth))
         rightPanelWidth = min(panelMaxWidth, max(panelMinWidth, rightPanelWidth))
     }
@@ -2489,6 +2528,8 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         defaults.set(selectedColorIndex, forKey: "MacPro.lampColor")
         defaults.set(showMoveHint, forKey: "MacPro.showMoveHint")
         defaults.set(dragControlsLight, forKey: "MacPro.dragControlsLight")
+        defaults.set(explodeFactor, forKey: "MacPro.explodeFactor")
+        defaults.set(autoRotateOn, forKey: "MacPro.selectRotateOn")
     }
 
     private func refreshButtonStates() {
@@ -2504,6 +2545,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             lamp.isActive = lampOn
             lamp.activeTitleColor = .white
         }
+        explodeSlider.alphaValue = exploded ? 1 : 0.4
         sunSlider.alphaValue = sunOn ? 1 : 0.4
         torchSlider.alphaValue = torchOn ? 1 : 0.4
         lampSlider.alphaValue = lampOn ? 1 : 0.4
@@ -2515,6 +2557,10 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         if let control = chip(id: "control") {
             control.isActive = dragControlsLight
             control.activeTitleColor = .white
+        }
+        if let autoRotate = chip(id: "autoRotate") {
+            autoRotate.isActive = autoRotateOn
+            autoRotate.activeTitleColor = .white
         }
         for (i, chip) in colorChips.enumerated() {
             let selected = i == selectedColorIndex
