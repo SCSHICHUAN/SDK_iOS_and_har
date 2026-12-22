@@ -15,6 +15,7 @@
 #include "explode.h"
 #include "face_camera.h"
 #include "inertia.h"
+#include "part_isolate.h"
 #include "model.h"
 #include "pick.h"
 #include "shader.h"
@@ -34,6 +35,7 @@ class RendererData {
   Explode explode;           // 爆炸视图
   Pick pick;                 // 点击选取
   FaceCamera faceCamera;     // 选中后是否把整模转到该零件正对相机
+  PartIsolate partIsolate;   // 选中后其余零件透明、选中件标黄
 
   unsigned int lightCubeVAO = 0;  // 灯标记几何
   unsigned int lightCubeVBO = 0;
@@ -49,6 +51,7 @@ class RendererData {
   float camPitch = 20.0f;    // 相机轨道俯仰
   float distance = 3.0f;     // 相机到模型中心距离（模型已按 modelScale 归一化）
   float camPan = 0.0f;       // 相机左右平移（沿水平 Right，改观察位置）
+  float camPanY = 0.0f;      // 相机上下平移（沿相机 Up，改观察位置）
   float modelScale = 1.0f;   // 显示缩放：1/radius，FBX 大单位（如 Wolf）才能进画面
   float lightX = -0.4f;      // 点光源位置（世界坐标）
   float lightY = 1.15f;

@@ -55,6 +55,7 @@ void onModelLoaded(RendererData& data) {
   data.camYaw = 0.0f;
   data.camPitch = 16.0f;
   data.camPan = 0.0f;
+  data.camPanY = 0.0f;
   const float startScale = endScale * DebutSequence::kStartScaleRatio;
   data.modelScale = startScale;
   const float front = data.model.preferredFrontYawOffset();
@@ -167,15 +168,21 @@ void lightMoveZ(RendererData& data, float amount) {
 void lightDrag(RendererData& data, float dx, float dy) {
   // dx/dy 是视口像素。按灯到相机的深度换成世界位移，屏幕上与指针 1:1。
   data.camera.SetOrbit(glm::vec3(0.0f), data.distance, data.camYaw, data.camPitch);
+  glm::vec3 pan(0.0f);
   if (std::fabs(data.camPan) > 1e-5f) {
     glm::vec3 right = data.camera.Right;
     right.y = 0.0f;
     if (glm::dot(right, right) > 1e-8f) {
       right = glm::normalize(right);
-      const glm::vec3 pan = right * data.camPan;
-      data.camera.Position += pan;
-      data.camera.LookAtPoint(pan);
+      pan += right * data.camPan;
     }
+  }
+  if (std::fabs(data.camPanY) > 1e-5f) {
+    pan += data.camera.Up * data.camPanY;
+  }
+  if (glm::dot(pan, pan) > 1e-10f) {
+    data.camera.Position += pan;
+    data.camera.LookAtPoint(pan);
   }
 
   const glm::vec3 light(data.lightX, data.lightY, data.lightZ);
@@ -227,6 +234,14 @@ void cameraPan(RendererData& data, float amount) {
   const float step = std::max(data.distance * 0.04f, 0.08f);
   data.camPan += amount * step;
   data.camPan = std::clamp(data.camPan, -lim, lim);
+}
+
+void cameraPanY(RendererData& data, float amount) {
+  if (data.debut.blocksInput()) return;
+  const float lim = std::max(data.distance * 0.85f, 2.0f);
+  const float step = std::max(data.distance * 0.04f, 0.08f);
+  data.camPanY += amount * step;
+  data.camPanY = std::clamp(data.camPanY, -lim, lim);
 }
 
 }  // namespace ViewportInput

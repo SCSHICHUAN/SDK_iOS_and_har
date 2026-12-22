@@ -7,6 +7,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)loadModelAtPath:(NSString *)path;
 - (void)dolly:(float)amount;
 - (void)cameraPan:(float)amount;
+- (void)cameraPanY:(float)amount;
 - (void)lightDolly:(float)amount;
 - (void)lightMoveX:(float)amount;
 - (void)explode:(float)factor;
@@ -28,6 +29,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setPointLightColorR:(float)r g:(float)g b:(float)b;
 @property (nonatomic, assign) BOOL dragControlsLight;
 @property (nonatomic, assign) BOOL faceCameraEnabled;
+@property (nonatomic, assign) BOOL partIsolateEnabled;
 
 - (NSInteger)animationCount;
 - (NSArray<NSString *> *)animationNames;

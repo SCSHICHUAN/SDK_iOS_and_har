@@ -177,6 +177,11 @@ extern "C" void core_gl_viewer_camera_pan(CoreGlViewer* viewer, float amount) {
   ViewportInput::cameraPan(viewer->data, amount);
 }
 
+extern "C" void core_gl_viewer_camera_pan_y(CoreGlViewer* viewer, float amount) {
+  if (!viewer) return;
+  ViewportInput::cameraPanY(viewer->data, amount);
+}
+
 extern "C" void core_gl_viewer_explode(CoreGlViewer* viewer, float factor) {
   if (!viewer) return;
   if (!viewer->data.explode.prepared()) {
@@ -255,6 +260,16 @@ extern "C" void core_gl_viewer_set_face_camera(CoreGlViewer* viewer, int enabled
 extern "C" int core_gl_viewer_face_camera_enabled(CoreGlViewer* viewer) {
   if (!viewer) return 0;
   return viewer->data.faceCamera.enabled() ? 1 : 0;
+}
+
+extern "C" void core_gl_viewer_set_part_isolate(CoreGlViewer* viewer, int enabled) {
+  if (!viewer) return;
+  viewer->data.partIsolate.setEnabled(enabled != 0);
+}
+
+extern "C" int core_gl_viewer_part_isolate_enabled(CoreGlViewer* viewer) {
+  if (!viewer) return 0;
+  return viewer->data.partIsolate.enabled() ? 1 : 0;
 }
 
 extern "C" int core_gl_viewer_mesh_count(CoreGlViewer* viewer) {

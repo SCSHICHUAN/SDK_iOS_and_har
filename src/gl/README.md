@@ -351,6 +351,42 @@ C ABI：`core_gl_viewer_set_face_camera` / `face_camera_enabled`。
 
 ---
 
+## 透视：选中后其余零件透明
+
+「透视」开启且选中一个 mesh 时，其余零件变透明，选中零件标黄，方便透过车身看这一件。关闭或取消选中后，恢复普通绘制；普通选中仍是原来的蓝色高亮。开关是 `core_gl_viewer_set_part_isolate`。MacPro 顶栏「透视」按钮控制这个开关，默认开启。
+
+### 思想
+
+看一件零件时，周围零件不必藏起来，只要让开。透明是为了还能看见整车轮廓，黄色是为了立刻认出当前选中的那一件。不改几何，也不拆模型。
+
+### 策略
+
+| 时机 | 行为 |
+|------|------|
+| 透视关闭 | 按原来的方式画，选中件蓝色高亮 |
+| 透视开启，但没有选中 | 全部零件照常不透明 |
+| 透视开启，且有选中 | 未选中件透明度降到约 0.16，选中件黄色、不透明 |
+| 取消选中或关掉透视 | 立刻回到普通绘制 |
+
+### 方法
+
+原理只有两步：
+
+1. **改透明度。** `PartIsolate` 根据开关和选中下标给出每个 mesh 的 `meshAlpha`。片元着色器把最终颜色的 alpha 乘上它。未选中件用 `0.16`，选中件用 `1`。
+2. **选中件标黄。** 选中件的 `selectYellow` 为 1，着色器把光照结果混向黄色。
+
+绘制顺序：先画透明件，并关掉深度写入，避免透明外壳挡住后面的零件；再打开深度写入，画黄色的选中件。透明绘制需要打开混合。
+
+```text
+透视关闭或未选中 → 逐 mesh 普通绘制
+透视开启且有选中 → 先画其余 mesh（alpha 0.16，不写深度）
+                 → 再画选中 mesh（黄色，alpha 1）
+```
+
+C ABI：`core_gl_viewer_set_part_isolate` / `part_isolate_enabled`。
+
+---
+
 ## 关键文件索引
 
 ```text
@@ -367,6 +403,7 @@ src/gl/
     explode.{h,cpp}       爆炸视图（easeOut）
     pick.{h,cpp}          点击选取
     face_camera.{h,cpp}   选中后整模正对相机
+    part_isolate.{h,cpp}  选中后其余零件透明、选中件标黄
     ray.h                 射线 + PartBounds
   shaders/lighting-*.{vs,fs}
   Interface/gl_viewer.cpp C ABI 编排

@@ -136,6 +136,12 @@ void setPointLightColor(RendererData& data, float r, float g, float b);
  */
 void cameraPan(RendererData& data, float amount);
 
+/**
+ * 功能：相机上下平移位置（沿相机 Up）。
+ * 参数：amount — >0 向上；<0 向下
+ */
+void cameraPanY(RendererData& data, float amount);
+
 }  // namespace ViewportInput
 
 #endif /* CORE_GL_VIEWPORT_INPUT_H_ */

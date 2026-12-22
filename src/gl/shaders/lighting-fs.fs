@@ -66,6 +66,8 @@ uniform bool useAlphaCutout;
 uniform bool hairSolidColor;
 uniform vec4 materialColor;
 uniform float selectBoost; // >0 选中件高亮（Pick）
+uniform float selectYellow; // >0 选中件标黄（零件隔离查看）
+uniform float meshAlpha; // 零件不透明度，透视时未选中件降低
 
 // function prototypes 函数原型
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir, vec3 albedo, vec3 specColor);//计算平行光
@@ -115,12 +117,14 @@ void main()
     // phase 3: spot light
     result += CalcSpotLight(spotLight, norm, FragPos, viewDir, albedo, specColor);
 
-    // 选中高亮：对应面着蓝色，不改几何
-    if (selectBoost > 0.01) {
+    // 透视：选中件直接标黄；普通选中仍着蓝
+    if (selectYellow > 0.5) {
+        result = mix(result, vec3(1.0, 0.84, 0.08), 0.92);
+    } else if (selectBoost > 0.01) {
         result = mix(result, vec3(0.16, 0.42, 1.0), 0.78 * clamp(selectBoost, 0.0, 1.0));
     }
 
-    FragColor = vec4(result, outAlpha);
+    FragColor = vec4(result, outAlpha * meshAlpha);
 }
 
 // calculates the color when using a directional light.计算平行光

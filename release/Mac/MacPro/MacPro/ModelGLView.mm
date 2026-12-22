@@ -18,6 +18,7 @@
 
 @synthesize dragControlsLight = _dragControlsLight;
 @synthesize faceCameraEnabled = _faceCameraEnabled;
+@synthesize partIsolateEnabled = _partIsolateEnabled;
 
 + (NSOpenGLPixelFormat *)browsePixelFormat {
   NSOpenGLPixelFormatAttribute attrs[] = {
@@ -52,6 +53,7 @@
 - (void)commonInit {
   _dragControlsLight = NO;
   _faceCameraEnabled = YES;
+  _partIsolateEnabled = YES;
   _shutDown = NO;
   _ready = NO;
   _dragged = NO;
@@ -87,7 +89,10 @@
   glEnable(GL_DEPTH_TEST);
   _viewer = core_gl_viewer_create();
   _ready = (_viewer != nullptr);
-  if (_viewer) core_gl_viewer_set_face_camera(_viewer, _faceCameraEnabled ? 1 : 0);
+  if (_viewer) {
+    core_gl_viewer_set_face_camera(_viewer, _faceCameraEnabled ? 1 : 0);
+    core_gl_viewer_set_part_isolate(_viewer, _partIsolateEnabled ? 1 : 0);
+  }
   [self resizeStorage];
 }
 
@@ -167,6 +172,10 @@
   if (_viewer) core_gl_viewer_camera_pan(_viewer, amount);
 }
 
+- (void)cameraPanY:(float)amount {
+  if (_viewer) core_gl_viewer_camera_pan_y(_viewer, amount);
+}
+
 - (void)lightDolly:(float)amount {
   if (_viewer) core_gl_viewer_light_move_z(_viewer, amount);
 }
@@ -204,6 +213,11 @@
 - (void)setFaceCameraEnabled:(BOOL)faceCameraEnabled {
   _faceCameraEnabled = faceCameraEnabled;
   if (_viewer) core_gl_viewer_set_face_camera(_viewer, faceCameraEnabled ? 1 : 0);
+}
+
+- (void)setPartIsolateEnabled:(BOOL)partIsolateEnabled {
+  _partIsolateEnabled = partIsolateEnabled;
+  if (_viewer) core_gl_viewer_set_part_isolate(_viewer, partIsolateEnabled ? 1 : 0);
 }
 
 - (NSInteger)meshCount {

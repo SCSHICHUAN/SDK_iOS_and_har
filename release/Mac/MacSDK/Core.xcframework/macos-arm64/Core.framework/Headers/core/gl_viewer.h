@@ -218,6 +218,12 @@ void core_gl_viewer_set_point_light_color(CoreGlViewer* viewer, float r, float g
 void core_gl_viewer_camera_pan(CoreGlViewer* viewer, float amount);
 
 /**
+ * 功能：相机上下平移位置（沿相机 Up）。
+ * 参数：amount — >0 向上；<0 向下
+ */
+void core_gl_viewer_camera_pan_y(CoreGlViewer* viewer, float amount);
+
+/**
  * 功能：爆炸视图（easeOut）。factor 为离开原位的距离倍数，常用 1；0 表示不离开。
  * 参数：factor — <0 时按 1
  */
@@ -273,6 +279,18 @@ void core_gl_viewer_set_face_camera(CoreGlViewer* viewer, int enabled);
  * 返回：开启 → 1；关闭 / viewer 为空 → 0
  */
 int core_gl_viewer_face_camera_enabled(CoreGlViewer* viewer);
+
+/**
+ * 功能：开关选中隔离查看。开启且有选中时，其余网格透明，选中网格标黄。
+ * 参数：enabled — 非 0 开；0 关
+ */
+void core_gl_viewer_set_part_isolate(CoreGlViewer* viewer, int enabled);
+
+/**
+ * 功能：查询选中隔离查看是否开启。
+ * 返回：开启 → 1；关闭 / viewer 为空 → 0
+ */
+int core_gl_viewer_part_isolate_enabled(CoreGlViewer* viewer);
 
 /**
  * 功能：当前模型 mesh 数量（load 后有效）。

@@ -133,15 +133,21 @@ void Render::frame(RendererData& data, const std::map<int, glm::mat4>* boneMatri
   const glm::vec3 center = data.model.center();
   data.camera.SetOrbit(glm::vec3(0.0f), data.distance, data.camYaw, data.camPitch);
   // 左右按钮：沿水平 Right 平移相机与注视点（改相机位置，不是转 yaw）
+  glm::vec3 pan(0.0f);
   if (std::fabs(data.camPan) > 1e-5f) {
     glm::vec3 right = data.camera.Right;
     right.y = 0.0f;
     if (glm::dot(right, right) > 1e-8f) {
       right = glm::normalize(right);
-      const glm::vec3 pan = right * data.camPan;
-      data.camera.Position += pan;
-      data.camera.LookAtPoint(pan);
+      pan += right * data.camPan;
     }
+  }
+  if (std::fabs(data.camPanY) > 1e-5f) {
+    pan += data.camera.Up * data.camPanY;
+  }
+  if (glm::dot(pan, pan) > 1e-10f) {
+    data.camera.Position += pan;
+    data.camera.LookAtPoint(pan);
   }
 
   data.explode.tick(dt);
@@ -184,17 +190,36 @@ void Render::frame(RendererData& data, const std::map<int, glm::mat4>* boneMatri
   data.shader.setMat4("view", view);
   applyLightingUniforms(data, lightPos, lampColor);
 
-  // 分片画：每 mesh 可带爆炸位移 + 选中高亮
+  // 透视很简单：未选中件 alpha 降低，选中件黄色且不透明
   const int selected = data.pick.selected();
   const bool doExplode = data.explode.prepared() && data.explode.amount() > 1e-5f;
-  for (size_t i = 0; i < data.model.meshes.size(); ++i) {
+  const bool isolate = data.partIsolate.active(selected);
+
+  auto drawMesh = [&](size_t i) {
     glm::mat4 meshModel = model;
     if (doExplode) {
       meshModel = model * data.explode.offsetMatrix(static_cast<int>(i));
     }
     data.shader.setMat4("model", meshModel);
-    data.shader.setFloat("selectBoost", (selected == static_cast<int>(i)) ? 1.0f : 0.0f);
+    data.shader.setFloat("selectBoost", selected == static_cast<int>(i) ? 1.0f : 0.0f);
+    data.shader.setFloat("selectYellow", data.partIsolate.yellow(static_cast<int>(i), selected) ? 1.0f : 0.0f);
+    data.shader.setFloat("meshAlpha", data.partIsolate.alpha(static_cast<int>(i), selected));
     data.model.meshes[i].Draw(data.shader, boneMatrices);
+  };
+
+  if (!isolate) {
+    for (size_t i = 0; i < data.model.meshes.size(); ++i) drawMesh(i);
+  } else {
+    const GLboolean wasBlend = glIsEnabled(GL_BLEND);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDepthMask(GL_FALSE);
+    for (size_t i = 0; i < data.model.meshes.size(); ++i) {
+      if (static_cast<int>(i) != selected) drawMesh(i);
+    }
+    glDepthMask(GL_TRUE);
+    drawMesh(static_cast<size_t>(selected));
+    if (!wasBlend) glDisable(GL_BLEND);
   }
 
   data.lastModel = model;

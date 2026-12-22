@@ -1092,6 +1092,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private let moveHint = MoveHintView(frame: .zero)
     private var showMoveHint = true
     private var autoRotateOn = true
+    private var partIsolateOn = true
     private let leftSidebar = NSView()
     private let rightSidebar = NSView()
     private let glbTable = NSTableView()
@@ -1152,6 +1153,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
 
         glView.translatesAutoresizingMaskIntoConstraints = false
         glView.faceCameraEnabled = autoRotateOn
+        glView.partIsolateEnabled = partIsolateOn
         view.addSubview(glView)
 
         hud.translatesAutoresizingMaskIntoConstraints = false
@@ -1230,6 +1232,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         explodeSlider.doubleValue = Double(explodeFactor)
         glView.dragControlsLight = dragControlsLight
         glView.faceCameraEnabled = autoRotateOn
+        glView.partIsolateEnabled = partIsolateOn
         refreshButtonStates()
         refreshPanelButtons()
         applyPanelVisibility()
@@ -1360,7 +1363,11 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         autoRotate.identifier = NSUserInterfaceItemIdentifier("autoRotate")
         autoRotate.toolTip = "开启后选中零件会转到对应位置"
 
-        let center = NSStackView(views: [animPopup, explode, explodeSlider, sun, sunSlider, torch, torchSlider, lamp, lampSlider] + colorViews + [control, autoRotate])
+        let isolate = toggleButton("透视", action: #selector(onPartIsolate))
+        isolate.identifier = NSUserInterfaceItemIdentifier("partIsolate")
+        isolate.toolTip = "开启后其他零件透明，选中零件为黄色"
+
+        let center = NSStackView(views: [animPopup, explode, explodeSlider, sun, sunSlider, torch, torchSlider, lamp, lampSlider] + colorViews + [control, autoRotate, isolate])
         center.orientation = .horizontal
         center.alignment = .centerY
         center.spacing = 6
@@ -2228,11 +2235,11 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     }
 
     private func moveForward() {
-        if dragControlsLight { glView.lightDolly(1) } else { glView.dolly(1) }
+        if dragControlsLight { glView.lightDolly(1) } else { glView.cameraPanY(1) }
     }
 
     private func moveBack() {
-        if dragControlsLight { glView.lightDolly(-1) } else { glView.dolly(-1) }
+        if dragControlsLight { glView.lightDolly(-1) } else { glView.cameraPanY(-1) }
     }
 
     @objc private func onExplode() {
@@ -2314,6 +2321,13 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     @objc private func onAutoRotate() {
         autoRotateOn.toggle()
         glView.faceCameraEnabled = autoRotateOn
+        refreshButtonStates()
+        saveUIState()
+    }
+
+    @objc private func onPartIsolate() {
+        partIsolateOn.toggle()
+        glView.partIsolateEnabled = partIsolateOn
         refreshButtonStates()
         saveUIState()
     }
@@ -2509,6 +2523,9 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         if defaults.object(forKey: "MacPro.selectRotateOn") != nil {
             autoRotateOn = defaults.bool(forKey: "MacPro.selectRotateOn")
         }
+        if defaults.object(forKey: "MacPro.partIsolateOn") != nil {
+            partIsolateOn = defaults.bool(forKey: "MacPro.partIsolateOn")
+        }
         leftPanelWidth = min(panelMaxWidth, max(panelMinWidth, leftPanelWidth))
         rightPanelWidth = min(panelMaxWidth, max(panelMinWidth, rightPanelWidth))
     }
@@ -2530,6 +2547,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         defaults.set(dragControlsLight, forKey: "MacPro.dragControlsLight")
         defaults.set(explodeFactor, forKey: "MacPro.explodeFactor")
         defaults.set(autoRotateOn, forKey: "MacPro.selectRotateOn")
+        defaults.set(partIsolateOn, forKey: "MacPro.partIsolateOn")
     }
 
     private func refreshButtonStates() {
@@ -2561,6 +2579,10 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         if let autoRotate = chip(id: "autoRotate") {
             autoRotate.isActive = autoRotateOn
             autoRotate.activeTitleColor = .white
+        }
+        if let isolate = chip(id: "partIsolate") {
+            isolate.isActive = partIsolateOn
+            isolate.activeTitleColor = .white
         }
         for (i, chip) in colorChips.enumerated() {
             let selected = i == selectedColorIndex
