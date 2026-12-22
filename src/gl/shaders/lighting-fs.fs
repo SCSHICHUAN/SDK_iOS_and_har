@@ -115,9 +115,9 @@ void main()
     // phase 3: spot light
     result += CalcSpotLight(spotLight, norm, FragPos, viewDir, albedo, specColor);
 
-    // 选中高亮：工业蓝（CAD 常见选中色），不改几何
+    // 选中高亮：对应面着蓝色，不改几何
     if (selectBoost > 0.01) {
-        result = mix(result, vec3(0.20, 0.48, 0.98), 0.48 * clamp(selectBoost, 0.0, 1.0));
+        result = mix(result, vec3(0.16, 0.42, 1.0), 0.78 * clamp(selectBoost, 0.0, 1.0));
     }
 
     FragColor = vec4(result, outAlpha);

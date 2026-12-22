@@ -92,6 +92,10 @@ if(CORE_ENABLE_GL)
       "${SDK_SRC_ROOT}/libs/assimp/include"
   )
   target_compile_definitions(core PRIVATE CORE_ENABLE_GL=1)
+  # 本机 macOS：桌面 GL（非 iOS/Android/OHOS 交叉编译）
+  if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT ANDROID AND NOT OHOS)
+    target_compile_definitions(core PRIVATE CORE_GL_DESKTOP=1 GL_SILENCE_DEPRECATION=1)
+  endif()
 endif()
 
 # Optional demos / host smoke test (not required for the .a itself).

@@ -86,6 +86,8 @@ class Mesh {
   glm::vec4 materialColor{1.0f, 1.0f, 1.0f, 1.0f};
   /** whiteMan 等头发 mesh：无贴图时用 materialColor 固色，双面 */
   bool isHair = false;
+  /** Assimp mesh 名；空则 UI 只显示 ID */
+  std::string name;
   unsigned int VAO = 0;
 
   Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices,

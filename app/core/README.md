@@ -10,9 +10,11 @@
 
 | 脚本 | 作用 |
 |------|------|
-| `scripts/build_all_install.sh` | 三端一键：编到安装（默认不跑 Pro） |
+| `scripts/build_all_install.sh` | 四端一键：编到安装（默认不跑 Pro） |
 | `scripts/build_host.sh` | 本机构建冒烟 |
 | `scripts/build_ios.sh` | iOS 全流程 |
+| `scripts/build_mac.sh` | macOS 全流程 |
 | `scripts/build_android.sh` | Android 全流程 |
 | `scripts/build_ohos.sh` | HarmonyOS 全流程 |
+| `scripts/build_assimp_mac.sh` | Assimp → `src/libs/assimp/mac/libassimp.a` |
 | `scripts/clean_ios.sh` | 清理 iOS 构建与 Xcode 缓存 |

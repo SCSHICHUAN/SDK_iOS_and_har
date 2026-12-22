@@ -54,6 +54,7 @@ class RendererData {
   bool pointLightEnabled = true;          // 「灯」点光源开关
   glm::vec3 pointLightColor{1.0f, 1.0f, 1.0f};  // 色卡：红/黄/天蓝/白
   bool dirLightEnabled = true;   // 太阳（平行光）
+  float dirLightIntensity = 1.0f;  // 太阳强度（0~N，默认 1）
   bool spotLightEnabled = true;  // 手电（聚光，跟相机）
   float elapsed = 0.0f;      // 累计时间
   bool ready = false;        // init 是否成功

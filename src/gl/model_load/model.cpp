@@ -355,6 +355,7 @@ Mesh Model::processMesh(const aiMesh* mesh, const aiScene* scene, const glm::mat
            std::move(bonePalette));
   out.materialColor = matColor;
   out.isHair = isHairMat;
+  out.name = mesh->mName.length ? mesh->mName.C_Str() : "";
   return out;
 }
 

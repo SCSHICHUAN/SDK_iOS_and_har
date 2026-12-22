@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot: build + package + install for iOS / Android / HarmonyOS.
+# One-shot: build + package + install for iOS / macOS / Android / HarmonyOS.
 # Default skips launching Pro (no emulator required). Set RUN_PRO=1 to also run.
 #
 # Usage:
@@ -26,6 +26,10 @@ echo "-------- iOS --------"
 "${SCRIPT_DIR}/build_ios.sh"
 echo
 
+echo "-------- macOS --------"
+"${SCRIPT_DIR}/build_mac.sh"
+echo
+
 echo "-------- Android --------"
 "${SCRIPT_DIR}/build_android.sh" "${ABI}" "${API}"
 echo
@@ -36,6 +40,7 @@ echo
 
 echo "✅ build_all_install done."
 echo "    iOS:     release/iOS/iOSSDK + iOSpro"
+echo "    macOS:   release/Mac/MacSDK + MacPro"
 echo "    Android: release/Android/AndroidSDK + androidPro"
 echo "    OHOS:    release/HarmonyOS/HarmonySDK + harmonyOSpro"
 if [[ "${SKIP_RUN}" == "1" ]]; then

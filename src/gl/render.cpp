@@ -21,12 +21,13 @@ void applyLightingUniforms(RendererData& data, const glm::vec3& lightPos,
   data.shader.setVec3("viewPos", data.camera.Position);
   data.shader.setFloat("material.shininess", 32.0f);
 
-  // 太阳（平行光）：从点光源分一部分亮度过来
+  // 太阳（平行光）：强度可调（dirLightIntensity，默认 1）
   data.shader.setVec3("dirLight.direction", -0.2f, -1.0f, -0.3f);
   if (data.dirLightEnabled) {
-    data.shader.setVec3("dirLight.ambient", 0.48f, 0.48f, 0.48f);
-    data.shader.setVec3("dirLight.diffuse", 1.2f, 1.2f, 1.15f);
-    data.shader.setVec3("dirLight.specular", 0.65f, 0.65f, 0.6f);
+    const float s = data.dirLightIntensity;
+    data.shader.setVec3("dirLight.ambient", 0.48f * s, 0.48f * s, 0.48f * s);
+    data.shader.setVec3("dirLight.diffuse", 1.2f * s, 1.2f * s, 1.15f * s);
+    data.shader.setVec3("dirLight.specular", 0.65f * s, 0.65f * s, 0.6f * s);
   } else {
     data.shader.setVec3("dirLight.ambient", 0.0f, 0.0f, 0.0f);
     data.shader.setVec3("dirLight.diffuse", 0.0f, 0.0f, 0.0f);

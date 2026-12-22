@@ -177,6 +177,12 @@ void core_gl_viewer_light_drag(CoreGlViewer* viewer, float dx, float dy);
 void core_gl_viewer_set_dir_light(CoreGlViewer* viewer, int enabled);
 
 /**
+ * 功能：设置平行光（太阳）强度。
+ * 参数：intensity — ≥0，1 为默认亮度；关灯时仍可改，下次开启生效
+ */
+void core_gl_viewer_set_dir_light_intensity(CoreGlViewer* viewer, float intensity);
+
+/**
  * 功能：开关聚光灯（手电，跟相机朝向）。
  * 参数：enabled — 非 0 开；0 关
  */
@@ -224,6 +230,24 @@ int core_gl_viewer_selected(CoreGlViewer* viewer);
  * 功能：清除选取高亮。
  */
 void core_gl_viewer_clear_selection(CoreGlViewer* viewer);
+
+/**
+ * 功能：按 mesh 下标选中零件（与点选同一套高亮）。
+ * 参数：meshIndex — [0, mesh_count)；非法则清选取
+ */
+void core_gl_viewer_select(CoreGlViewer* viewer, int meshIndex);
+
+/**
+ * 功能：当前模型 mesh 数量（load 后有效）。
+ * 返回：数量；无模型 → 0
+ */
+int core_gl_viewer_mesh_count(CoreGlViewer* viewer);
+
+/**
+ * 功能：第 index 个 mesh 的 Assimp 名。
+ * 返回：UTF-8；无名 / 越界 → NULL。寿命随当前已 load 的 Model。
+ */
+const char* core_gl_viewer_mesh_name(CoreGlViewer* viewer, int index);
 
 /**
  * 功能：查询当前模型里有多少条动画 clip（load 后有效）。

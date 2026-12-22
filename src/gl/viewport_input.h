@@ -98,6 +98,12 @@ void lightDrag(RendererData& data, float dx, float dy);
 void setDirLightEnabled(RendererData& data, bool enabled);
 
 /**
+ * 功能：设置平行光（太阳）强度。
+ * 参数：intensity — ≥0，1 为默认亮度
+ */
+void setDirLightIntensity(RendererData& data, float intensity);
+
+/**
  * 功能：开关聚光灯（手电，跟相机）。
  */
 void setSpotLightEnabled(RendererData& data, bool enabled);

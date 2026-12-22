@@ -141,6 +141,11 @@ extern "C" void core_gl_viewer_set_dir_light(CoreGlViewer* viewer, int enabled) 
   ViewportInput::setDirLightEnabled(viewer->data, enabled != 0);
 }
 
+extern "C" void core_gl_viewer_set_dir_light_intensity(CoreGlViewer* viewer, float intensity) {
+  if (!viewer) return;
+  ViewportInput::setDirLightIntensity(viewer->data, intensity);
+}
+
 extern "C" void core_gl_viewer_set_spot_light(CoreGlViewer* viewer, int enabled) {
   if (!viewer) return;
   ViewportInput::setSpotLightEnabled(viewer->data, enabled != 0);
@@ -197,6 +202,32 @@ extern "C" int core_gl_viewer_selected(CoreGlViewer* viewer) {
 extern "C" void core_gl_viewer_clear_selection(CoreGlViewer* viewer) {
   if (!viewer) return;
   viewer->data.pick.clearSelection();
+}
+
+extern "C" void core_gl_viewer_select(CoreGlViewer* viewer, int meshIndex) {
+  if (!viewer) return;
+  if (!viewer->data.pick.prepared() && viewer->data.model.loaded()) {
+    viewer->data.pick.prepare(viewer->data.model);
+  }
+  const int n = static_cast<int>(viewer->data.model.meshes.size());
+  if (meshIndex < 0 || meshIndex >= n) {
+    viewer->data.pick.clearSelection();
+    return;
+  }
+  viewer->data.pick.setSelected(meshIndex);
+}
+
+extern "C" int core_gl_viewer_mesh_count(CoreGlViewer* viewer) {
+  if (!viewer) return 0;
+  return static_cast<int>(viewer->data.model.meshes.size());
+}
+
+extern "C" const char* core_gl_viewer_mesh_name(CoreGlViewer* viewer, int index) {
+  if (!viewer) return nullptr;
+  const auto& meshes = viewer->data.model.meshes;
+  if (index < 0 || index >= static_cast<int>(meshes.size())) return nullptr;
+  const std::string& name = meshes[static_cast<size_t>(index)].name;
+  return name.empty() ? nullptr : name.c_str();
 }
 
 extern "C" void core_gl_viewer_render(CoreGlViewer* viewer) {

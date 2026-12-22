@@ -114,16 +114,47 @@ class Shader {
   }
 
  private:
+  /** Desktop GL 不能吃 #version 300 es / precision；加载时改成 410 core。 */
+  static std::string adaptGlsl(const char* src) {
+    std::string s = src ? src : "";
+#if defined(CORE_GL_DESKTOP)
+    const std::string from = "#version 300 es";
+    const std::string to = "#version 410";
+    const auto ver = s.find(from);
+    if (ver != std::string::npos) {
+      s.replace(ver, from.size(), to);
+    }
+    std::string out;
+    out.reserve(s.size());
+    std::istringstream in(s);
+    std::string line;
+    while (std::getline(in, line)) {
+      std::string t = line;
+      while (!t.empty() && (t[0] == ' ' || t[0] == '\t')) t.erase(t.begin());
+      if (t.compare(0, 9, "precision") == 0) continue;
+      out += line;
+      out += '\n';
+    }
+    return out;
+#else
+    return s;
+#endif
+  }
+
   void compile(const char* vShaderCode, const char* fShaderCode) {
+    const std::string vAdapted = adaptGlsl(vShaderCode);
+    const std::string fAdapted = adaptGlsl(fShaderCode);
+    const char* vPtr = vAdapted.c_str();
+    const char* fPtr = fAdapted.c_str();
     unsigned int vertex = glCreateShader(GL_VERTEX_SHADER);
-    glShaderSource(vertex, 1, &vShaderCode, nullptr);
+    glShaderSource(vertex, 1, &vPtr, nullptr);
     glCompileShader(vertex);
     int vOk = 1;
     checkCompileErrors(vertex, "VERTEX", nullptr);
     glGetShaderiv(vertex, GL_COMPILE_STATUS, &vOk);
 
     unsigned int fragment = glCreateShader(GL_FRAGMENT_SHADER);
-    glShaderSource(fragment, 1, &fShaderCode, nullptr);
+    glShaderSource(fragment, 1, &fPtr, nullptr);
     glCompileShader(fragment);
     int fOk = 1;
     checkCompileErrors(fragment, "FRAGMENT", nullptr);

@@ -73,6 +73,10 @@ app/Android/SoCreate/build/
 release/Android/a/.cmake/
 app/HarmonyOS/SoCreate/build/
 release/HarmonyOS/a/.cmake/
+app/Mac/FrameworkCreate/build/
+release/Mac/a/.cmake/
+release/Mac/share/
+release/Mac/MacPro/.derivedData-release/
 
 
 # Logs / temp (debug/ holds agent/build logs; keep dir, ignore noise)

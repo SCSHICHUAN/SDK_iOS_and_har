@@ -162,6 +162,10 @@ void setDirLightEnabled(RendererData& data, bool enabled) {
   data.dirLightEnabled = enabled;
 }
 
+void setDirLightIntensity(RendererData& data, float intensity) {
+  data.dirLightIntensity = std::max(0.0f, intensity);
+}
+
 void setSpotLightEnabled(RendererData& data, bool enabled) {
   data.spotLightEnabled = enabled;
 }
