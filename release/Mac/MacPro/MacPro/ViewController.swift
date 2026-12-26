@@ -593,6 +593,33 @@ final class PartInfoTextView: NSTextView {
     }
 }
 
+/// 网格列表：鼠标移到某一行时回调该行
+final class PartHoverTableView: NSTableView {
+    var onHoverRow: ((Int) -> Void)?
+    private var hoverArea: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea {
+            removeTrackingArea(hoverArea)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        onHoverRow?(row(at: point))
+        super.mouseMoved(with: event)
+    }
+}
+
 /// 模型区右侧：配件信息面板，编辑也在这里完成
 final class PartInfoOverlay: NSView, NSTextViewDelegate {
     private let idCaption = NSTextField(labelWithString: "网格 ID")
@@ -1093,10 +1120,12 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private var showMoveHint = true
     private var autoRotateOn = true
     private var partIsolateOn = true
+    private var hoverSelectOn = true
+    private var hoverMeshId = -1
     private let leftSidebar = NSView()
     private let rightSidebar = NSView()
     private let glbTable = NSTableView()
-    private let partTable = NSTableView()
+    private let partTable = PartHoverTableView()
     private let partSearch = NSSearchField()
     private let partEmptyLabel = NSTextField(labelWithString: "没有匹配的配件")
     private var partQuery = ""
@@ -1250,6 +1279,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         refreshWindowTitle()
         view.window?.setContentSize(NSSize(width: 1400, height: 760))
         view.window?.makeFirstResponder(glView)
+        view.window?.acceptsMouseMovedEvents = true
         glView.resumeRendering()
         installKeyMonitor()
         installAppMenus()
@@ -1414,6 +1444,9 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         let partScroll = makeScroll(table: partTable, rowHeight: 36, id: "part")
         partTable.selectionHighlightStyle = .none
         partTable.intercellSpacing = NSSize(width: 0, height: 2)
+        partTable.onHoverRow = { [weak self] row in
+            self?.hoverPartRow(row)
+        }
 
         let leftHeader = NSStackView(views: [glbTitle, NSView()])
         leftHeader.orientation = .horizontal
@@ -1705,8 +1738,8 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         }
     }
 
-    private func loadGlb(_ url: URL) {
-        if currentGlb == url { return }
+    private func loadGlb(_ url: URL, force: Bool = false) {
+        if !force, currentGlb == url { return }
         exploded = false
         glView.implode()
         glView.clearSelection()
@@ -1714,6 +1747,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         commitEditingIfNeeded()
         partOverlay.hideOverlay()
         currentGlb = url
+        hoverMeshId = -1
         UserDefaults.standard.set(url.path, forKey: "MacPro.lastSelectedGlb")
         refreshWindowTitle()
         guard glView.loadModel(atPath: url.path) else {
@@ -1743,6 +1777,50 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         refreshButtonStates()
     }
 
+    @objc private func onReload() {
+        commitEditingIfNeeded()
+        if let folder = folderURL {
+            let keep = currentGlb?.standardizedFileURL.path
+            glbURLs = scanGlbs(in: folder)
+            glbTable.reloadData()
+            hud.stringValue = glbURLs.isEmpty
+                ? "该文件夹没有 GLB"
+                : "\(folder.lastPathComponent) · \(glbURLs.count) 个 GLB"
+            let index = keep.flatMap { path in
+                glbURLs.firstIndex { $0.standardizedFileURL.path == path }
+            } ?? (glbURLs.isEmpty ? nil : 0)
+            if let index, glbURLs.indices.contains(index) {
+                suppressGlbLoad = true
+                glbTable.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+                suppressGlbLoad = false
+                loadGlb(glbURLs[index], force: true)
+            } else {
+                currentGlb = nil
+                meshNames = []
+                partRecords = [:]
+                selectedMeshId = -1
+                glView.clearSelection()
+                reloadPartList()
+                partOverlay.hideOverlay()
+                refreshWindowTitle()
+            }
+            return
+        }
+        guard let url = currentGlb else {
+            hud.stringValue = "请先导入文件夹或 GLB"
+            return
+        }
+        loadGlb(url, force: true)
+    }
+
+    private func hoverPartRow(_ row: Int) {
+        guard hoverSelectOn, !partOverlay.isEditing else { return }
+        guard let meshId = partMeshId(at: row) else { return }
+        guard meshId != selectedMeshId, meshId != hoverMeshId else { return }
+        hoverMeshId = meshId
+        highlightPart(meshId: meshId)
+    }
+
     @objc private func onTableClick(_ sender: NSTableView) {
         let row = sender.clickedRow
         guard row >= 0 else { return }
@@ -1757,6 +1835,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
 
     private func highlightPart(meshId: Int) {
         selectedMeshId = meshId
+        hoverMeshId = meshId
         glView.selectMesh(meshId)
         reloadPartList()
         if meshId >= 0, meshId < meshNames.count {
@@ -2001,14 +2080,17 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             }
             let importItem = NSMenuItem(title: "文件…", action: #selector(onImport), keyEquivalent: "o")
             importItem.target = self
+            let reloadItem = NSMenuItem(title: "重新加载", action: #selector(onReload), keyEquivalent: "r")
+            reloadItem.target = self
             let exportItem = NSMenuItem(title: "导出…", action: #selector(onExport), keyEquivalent: "e")
             exportItem.target = self
             let openFolderItem = NSMenuItem(title: "打开信息文件夹", action: #selector(onOpenPartInfoFolder), keyEquivalent: "")
             openFolderItem.target = self
             fileMenu.insertItem(importItem, at: 0)
-            fileMenu.insertItem(exportItem, at: 1)
-            fileMenu.insertItem(openFolderItem, at: 2)
-            fileMenu.insertItem(.separator(), at: 3)
+            fileMenu.insertItem(reloadItem, at: 1)
+            fileMenu.insertItem(exportItem, at: 2)
+            fileMenu.insertItem(openFolderItem, at: 3)
+            fileMenu.insertItem(.separator(), at: 4)
         }
 
         if let viewMenu = mainMenu.item(withTitle: "View")?.submenu {
@@ -2020,15 +2102,24 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             partItem.image = PanelLayoutIcon.image(side: .right)
             let hintItem = NSMenuItem(title: "方向提示", action: #selector(toggleMoveHint), keyEquivalent: "")
             hintItem.target = self
+            let hoverItem = NSMenuItem(title: "悬浮选中", action: #selector(toggleHoverSelect), keyEquivalent: "")
+            hoverItem.target = self
             viewMenu.insertItem(modelItem, at: 0)
             viewMenu.insertItem(partItem, at: 1)
             viewMenu.insertItem(hintItem, at: 2)
-            viewMenu.insertItem(.separator(), at: 3)
+            viewMenu.insertItem(hoverItem, at: 3)
+            viewMenu.insertItem(.separator(), at: 4)
         }
     }
 
     @objc private func toggleMoveHint() {
         setMoveHintVisible(!showMoveHint)
+    }
+
+    @objc private func toggleHoverSelect() {
+        hoverSelectOn.toggle()
+        hoverMeshId = -1
+        saveUIState()
     }
 
     private func setMoveHintVisible(_ visible: Bool) {
@@ -2065,8 +2156,15 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             menuItem.state = showMoveHint ? .on : .off
             return true
         }
+        if menuItem.action == #selector(toggleHoverSelect) {
+            menuItem.state = hoverSelectOn ? .on : .off
+            return true
+        }
         if menuItem.action == #selector(onExport) {
             return !meshNames.isEmpty
+        }
+        if menuItem.action == #selector(onReload) {
+            return currentGlb != nil || folderURL != nil
         }
         if menuItem.action == #selector(onImport) {
             return true
@@ -2526,6 +2624,9 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         if defaults.object(forKey: "MacPro.partIsolateOn") != nil {
             partIsolateOn = defaults.bool(forKey: "MacPro.partIsolateOn")
         }
+        if defaults.object(forKey: "MacPro.hoverSelectOn") != nil {
+            hoverSelectOn = defaults.bool(forKey: "MacPro.hoverSelectOn")
+        }
         leftPanelWidth = min(panelMaxWidth, max(panelMinWidth, leftPanelWidth))
         rightPanelWidth = min(panelMaxWidth, max(panelMinWidth, rightPanelWidth))
     }
@@ -2548,6 +2649,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         defaults.set(explodeFactor, forKey: "MacPro.explodeFactor")
         defaults.set(autoRotateOn, forKey: "MacPro.selectRotateOn")
         defaults.set(partIsolateOn, forKey: "MacPro.partIsolateOn")
+        defaults.set(hoverSelectOn, forKey: "MacPro.hoverSelectOn")
     }
 
     private func refreshButtonStates() {

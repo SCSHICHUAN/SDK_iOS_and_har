@@ -24,13 +24,14 @@
 static constexpr int kMaxBoneInfluence = 4;
 static constexpr int kMaxBonesUniform = 100;  // 与 lighting-vs MAX_BONES 一致
 
+//一个顶点的属性数据
 struct Vertex {
-  glm::vec3 Position{0.0f};
-  glm::vec3 Normal{0.0f, 1.0f, 0.0f};
-  glm::vec2 TexCoords{0.0f};
+  glm::vec3 Position{0.0f}; //顶点向量
+  glm::vec3 Normal{0.0f, 1.0f, 0.0f};//法向量  有骨骼时会跟着骨骼动要计算
+  glm::vec2 TexCoords{0.0f};// uv 纹理的铆钉点，对应贴图[0,0][1,1]范围的点对，铆钉对应的点
   /** ES 用 float 传骨 id（layout 5）；-1 = 无影响 */
-  float BoneIDs[kMaxBoneInfluence];
-  float Weights[kMaxBoneInfluence];
+  float BoneIDs[kMaxBoneInfluence]; //关联的骨骼
+  float Weights[kMaxBoneInfluence]; //对应关联骨骼的权重
 
   Vertex() {
     for (int i = 0; i < kMaxBoneInfluence; ++i) {
