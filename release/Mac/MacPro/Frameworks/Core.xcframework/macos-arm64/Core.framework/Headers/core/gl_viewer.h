@@ -286,6 +286,9 @@ int core_gl_viewer_face_camera_enabled(CoreGlViewer* viewer);
  */
 void core_gl_viewer_set_part_isolate(CoreGlViewer* viewer, int enabled);
 
+/** 只显示当前选中的网格，关闭网格高亮和透视效果。 */
+void core_gl_viewer_set_mesh_only(CoreGlViewer* viewer, int enabled);
+
 /**
  * 功能：查询选中隔离查看是否开启。
  * 返回：开启 → 1；关闭 / viewer 为空 → 0
@@ -303,6 +306,10 @@ int core_gl_viewer_mesh_count(CoreGlViewer* viewer);
  * 返回：UTF-8；无名 / 越界 → NULL。寿命随当前已 load 的 Model。
  */
 const char* core_gl_viewer_mesh_name(CoreGlViewer* viewer, int index);
+
+/** 返回指定网格的 JSON 几何摘要/采样/完整数据。返回指针由当前线程持有，下一次调用覆盖。 */
+const char* core_gl_viewer_mesh_geometry_json(CoreGlViewer* viewer, int index,
+                                              const char* detail, int max_vertices);
 
 /**
  * 功能：查询当前模型里有多少条动画 clip（load 后有效）。

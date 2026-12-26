@@ -15,8 +15,14 @@ class PartIsolate {
   bool enabled() const { return enabled_; }
   void setEnabled(bool enabled) { enabled_ = enabled; }
 
+  bool meshOnlyEnabled() const { return meshOnlyEnabled_; }
+  void setMeshOnlyEnabled(bool enabled) { meshOnlyEnabled_ = enabled; }
+
   /** 功能开启且当前有选中零件 */
   bool active(int selected) const { return enabled_ && selected >= 0; }
+
+  /** 网格模式开启且当前有选中网格。 */
+  bool meshOnlyActive(int selected) const { return meshOnlyEnabled_ && selected >= 0; }
 
   /** 该 mesh 的不透明度：未激活或选中件为 1，其余为幽灵透明 */
   float alpha(int meshIndex, int selected) const {
@@ -31,6 +37,7 @@ class PartIsolate {
 
  private:
   bool enabled_ = false;
+  bool meshOnlyEnabled_ = false;
 };
 
 #endif /* CORE_GL_INTERACTION_PART_ISOLATE_H_ */

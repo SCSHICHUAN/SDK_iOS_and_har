@@ -8,6 +8,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)dolly:(float)amount;
 - (void)cameraPan:(float)amount;
 - (void)cameraPanY:(float)amount;
+- (void)orbit:(float)dx dy:(float)dy;
+- (void)orbitEnd;
+- (void)resetView;
 - (void)lightDolly:(float)amount;
 - (void)lightMoveX:(float)amount;
 - (void)explode:(float)factor;
@@ -19,6 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)selectMesh:(NSInteger)meshId;
 - (NSInteger)meshCount;
 - (NSArray<NSString *> *)meshNames;
+- (nullable NSString *)meshGeometryJSON:(NSInteger)meshId detail:(NSString *)detail maxVertices:(NSInteger)maxVertices;
+- (nullable NSString *)previewPNGBase64;
 @property (nonatomic, copy, nullable) void (^onPick)(NSInteger meshId);
 - (void)setDirLightEnabled:(BOOL)enabled;
 - (void)setDirLightIntensity:(float)intensity;
@@ -30,6 +35,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) BOOL dragControlsLight;
 @property (nonatomic, assign) BOOL faceCameraEnabled;
 @property (nonatomic, assign) BOOL partIsolateEnabled;
+@property (nonatomic, assign) BOOL meshOnlyEnabled;
 
 - (NSInteger)animationCount;
 - (NSArray<NSString *> *)animationNames;

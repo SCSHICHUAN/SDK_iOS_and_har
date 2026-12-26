@@ -18,6 +18,10 @@
 
 #include <memory>
 #include <string>
+#include <algorithm>
+#include <iomanip>
+#include <limits>
+#include <sstream>
 
 #include <glm/gtc/matrix_inverse.hpp>
 
@@ -267,6 +271,11 @@ extern "C" void core_gl_viewer_set_part_isolate(CoreGlViewer* viewer, int enable
   viewer->data.partIsolate.setEnabled(enabled != 0);
 }
 
+extern "C" void core_gl_viewer_set_mesh_only(CoreGlViewer* viewer, int enabled) {
+  if (!viewer) return;
+  viewer->data.partIsolate.setMeshOnlyEnabled(enabled != 0);
+}
+
 extern "C" int core_gl_viewer_part_isolate_enabled(CoreGlViewer* viewer) {
   if (!viewer) return 0;
   return viewer->data.partIsolate.enabled() ? 1 : 0;
@@ -283,6 +292,56 @@ extern "C" const char* core_gl_viewer_mesh_name(CoreGlViewer* viewer, int index)
   if (index < 0 || index >= static_cast<int>(meshes.size())) return nullptr;
   const std::string& name = meshes[static_cast<size_t>(index)].name;
   return name.empty() ? nullptr : name.c_str();
+}
+
+extern "C" const char* core_gl_viewer_mesh_geometry_json(CoreGlViewer* viewer, int index,
+                                                           const char* detail, int max_vertices) {
+  static thread_local std::string out;
+  out.clear();
+  if (!viewer) return nullptr;
+  const auto& meshes = viewer->data.model.meshes;
+  if (index < 0 || index >= static_cast<int>(meshes.size())) return nullptr;
+  const auto& mesh = meshes[static_cast<size_t>(index)];
+  const std::string mode = detail ? detail : "summary";
+  const bool includeVertices = mode == "sampled" || mode == "full";
+  const bool full = mode == "full";
+  const size_t limit = full ? mesh.vertices.size()
+                            : std::min(mesh.vertices.size(), static_cast<size_t>(std::max(max_vertices, 1)));
+  glm::vec3 bmin(std::numeric_limits<float>::max());
+  glm::vec3 bmax(std::numeric_limits<float>::lowest());
+  for (const auto& vertex : mesh.vertices) {
+    bmin = glm::min(bmin, vertex.Position);
+    bmax = glm::max(bmax, vertex.Position);
+  }
+  if (mesh.vertices.empty()) bmin = bmax = glm::vec3(0.0f);
+  const auto q = [](float value) { std::ostringstream s; s << std::setprecision(7) << value; return s.str(); };
+  out = "{\"mesh_id\":" + std::to_string(index) +
+        ",\"name\":\"" + mesh.name + "\",\"vertex_count\":" + std::to_string(mesh.vertices.size()) +
+        ",\"index_count\":" + std::to_string(mesh.indices.size()) +
+        ",\"triangle_count\":" + std::to_string(mesh.indices.size() / 3) +
+        ",\"bounds\":{\"min\":[" + q(bmin.x) + "," + q(bmin.y) + "," + q(bmin.z) +
+        "],\"max\":[" + q(bmax.x) + "," + q(bmax.y) + "," + q(bmax.z) + "]}";
+  if (includeVertices) {
+    out += ",\"vertices\": [";
+    for (size_t i = 0; i < limit; ++i) {
+      if (i) out += ',';
+      const auto& v = mesh.vertices[i];
+      out += "[" + q(v.Position.x) + "," + q(v.Position.y) + "," + q(v.Position.z) + "," +
+             q(v.Normal.x) + "," + q(v.Normal.y) + "," + q(v.Normal.z) + "," +
+             q(v.TexCoords.x) + "," + q(v.TexCoords.y) + "]";
+    }
+    out += "]";
+    if (full) {
+      out += ",\"indices\": [";
+      for (size_t i = 0; i < mesh.indices.size(); ++i) {
+        if (i) out += ',';
+        out += std::to_string(mesh.indices[i]);
+      }
+      out += "]";
+    }
+  }
+  out += "}";
+  return out.c_str();
 }
 
 extern "C" void core_gl_viewer_render(CoreGlViewer* viewer) {

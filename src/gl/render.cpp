@@ -193,6 +193,7 @@ void Render::frame(RendererData& data, const std::map<int, glm::mat4>* boneMatri
   // 透视很简单：未选中件 alpha 降低，选中件黄色且不透明
   const int selected = data.pick.selected();
   const bool doExplode = data.explode.prepared() && data.explode.amount() > 1e-5f;
+  const bool meshOnly = data.partIsolate.meshOnlyActive(selected);
   const bool isolate = data.partIsolate.active(selected);
 
   auto drawMesh = [&](size_t i) {
@@ -201,13 +202,16 @@ void Render::frame(RendererData& data, const std::map<int, glm::mat4>* boneMatri
       meshModel = model * data.explode.offsetMatrix(static_cast<int>(i));
     }
     data.shader.setMat4("model", meshModel);
-    data.shader.setFloat("selectBoost", selected == static_cast<int>(i) ? 1.0f : 0.0f);
-    data.shader.setFloat("selectYellow", data.partIsolate.yellow(static_cast<int>(i), selected) ? 1.0f : 0.0f);
-    data.shader.setFloat("meshAlpha", data.partIsolate.alpha(static_cast<int>(i), selected));
+    const bool visualSelected = !meshOnly && selected == static_cast<int>(i);
+    data.shader.setFloat("selectBoost", visualSelected ? 1.0f : 0.0f);
+    data.shader.setFloat("selectYellow", !meshOnly && data.partIsolate.yellow(static_cast<int>(i), selected) ? 1.0f : 0.0f);
+    data.shader.setFloat("meshAlpha", meshOnly ? 1.0f : data.partIsolate.alpha(static_cast<int>(i), selected));
     data.model.meshes[i].Draw(data.shader, boneMatrices);
   };
 
-  if (!isolate) {
+  if (meshOnly) {
+    drawMesh(static_cast<size_t>(selected));
+  } else if (!isolate) {
     for (size_t i = 0; i < data.model.meshes.size(); ++i) drawMesh(i);
   } else {
     const GLboolean wasBlend = glIsEnabled(GL_BLEND);

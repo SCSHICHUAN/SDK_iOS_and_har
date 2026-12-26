@@ -14,11 +14,13 @@
   BOOL _ready;
   NSPoint _lastDrag;
   BOOL _dragged;
+  NSString *_currentModelPath;
 }
 
 @synthesize dragControlsLight = _dragControlsLight;
 @synthesize faceCameraEnabled = _faceCameraEnabled;
 @synthesize partIsolateEnabled = _partIsolateEnabled;
+@synthesize meshOnlyEnabled = _meshOnlyEnabled;
 
 + (NSOpenGLPixelFormat *)browsePixelFormat {
   NSOpenGLPixelFormatAttribute attrs[] = {
@@ -54,6 +56,7 @@
   _dragControlsLight = NO;
   _faceCameraEnabled = YES;
   _partIsolateEnabled = YES;
+  _meshOnlyEnabled = NO;
   _shutDown = NO;
   _ready = NO;
   _dragged = NO;
@@ -92,6 +95,7 @@
   if (_viewer) {
     core_gl_viewer_set_face_camera(_viewer, _faceCameraEnabled ? 1 : 0);
     core_gl_viewer_set_part_isolate(_viewer, _partIsolateEnabled ? 1 : 0);
+    core_gl_viewer_set_mesh_only(_viewer, _meshOnlyEnabled ? 1 : 0);
   }
   [self resizeStorage];
 }
@@ -134,6 +138,7 @@
   if (!_viewer) return NO;
   [self.openGLContext makeCurrentContext];
   int rc = core_gl_viewer_load(_viewer, path.fileSystemRepresentation);
+  if (rc == 0) _currentModelPath = [path copy];
   return rc == 0;
 }
 
@@ -174,6 +179,20 @@
 
 - (void)cameraPanY:(float)amount {
   if (_viewer) core_gl_viewer_camera_pan_y(_viewer, amount);
+}
+
+- (void)orbit:(float)dx dy:(float)dy {
+  if (_viewer) core_gl_viewer_orbit(_viewer, dx, dy);
+}
+
+- (void)orbitEnd {
+  if (_viewer) core_gl_viewer_orbit_end(_viewer);
+}
+
+- (void)resetView {
+  if (_viewer) {
+    core_gl_viewer_load(_viewer, _currentModelPath.UTF8String);
+  }
 }
 
 - (void)lightDolly:(float)amount {
@@ -220,6 +239,11 @@
   if (_viewer) core_gl_viewer_set_part_isolate(_viewer, partIsolateEnabled ? 1 : 0);
 }
 
+- (void)setMeshOnlyEnabled:(BOOL)meshOnlyEnabled {
+  _meshOnlyEnabled = meshOnlyEnabled;
+  if (_viewer) core_gl_viewer_set_mesh_only(_viewer, meshOnlyEnabled ? 1 : 0);
+}
+
 - (NSInteger)meshCount {
   if (!_viewer) return 0;
   return (NSInteger)core_gl_viewer_mesh_count(_viewer);
@@ -234,6 +258,66 @@
     [names addObject:raw ? [NSString stringWithUTF8String:raw] : @""];
   }
   return names;
+}
+
+- (NSString *)meshGeometryJSON:(NSInteger)meshId detail:(NSString *)detail maxVertices:(NSInteger)maxVertices {
+  if (!_viewer) return nil;
+  const char *raw = core_gl_viewer_mesh_geometry_json(_viewer, (int)meshId,
+                                                      detail.UTF8String, (int)maxVertices);
+  return raw ? [NSString stringWithUTF8String:raw] : nil;
+}
+
+- (NSString *)previewPNGBase64 {
+  if (!_viewer || _shutDown || !self.openGLContext) return nil;
+
+  NSOpenGLContext *ctx = self.openGLContext;
+  [ctx makeCurrentContext];
+  CGLLockContext(ctx.CGLContextObj);
+
+  [self resizeStorage];
+  const NSRect backing = [self convertRectToBacking:self.bounds];
+  const NSInteger width = MAX((NSInteger)backing.size.width, 1);
+  const NSInteger height = MAX((NSInteger)backing.size.height, 1);
+  const NSInteger bytesPerRow = width * 4;
+  NSMutableData *pixels = [NSMutableData dataWithLength:bytesPerRow * height];
+
+  // Render and read before flushBuffer swaps the double buffer. The previous
+  // cacheDisplayInRect path does not capture an NSOpenGLView framebuffer and
+  // therefore produced an all-black PNG.
+  core_gl_viewer_render(_viewer);
+  glPixelStorei(GL_PACK_ALIGNMENT, 1);
+  glReadPixels(0, 0, (GLsizei)width, (GLsizei)height, GL_RGBA, GL_UNSIGNED_BYTE,
+               pixels.mutableBytes);
+  glFinish();
+
+  // OpenGL's origin is at the bottom-left; PNG viewers expect top-left.
+  uint8_t *bytes = (uint8_t *)pixels.mutableBytes;
+  NSMutableData *row = [NSMutableData dataWithLength:bytesPerRow];
+  for (NSInteger y = 0; y < height / 2; ++y) {
+    uint8_t *top = bytes + y * bytesPerRow;
+    uint8_t *bottom = bytes + (height - 1 - y) * bytesPerRow;
+    memcpy(row.mutableBytes, top, bytesPerRow);
+    memcpy(top, bottom, bytesPerRow);
+    memcpy(bottom, row.bytes, bytesPerRow);
+  }
+
+  unsigned char *planes[5] = { bytes, NULL, NULL, NULL, NULL };
+  NSBitmapImageRep *rep = [[NSBitmapImageRep alloc]
+      initWithBitmapDataPlanes:planes
+                    pixelsWide:width
+                    pixelsHigh:height
+                 bitsPerSample:8
+               samplesPerPixel:4
+                      hasAlpha:YES
+                      isPlanar:NO
+                colorSpaceName:NSDeviceRGBColorSpace
+                   bitmapFormat:NSBitmapFormatAlphaNonpremultiplied
+                    bytesPerRow:bytesPerRow
+                   bitsPerPixel:32];
+  NSData *data = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+  [ctx flushBuffer];
+  CGLUnlockContext(ctx.CGLContextObj);
+  return data ? [data base64EncodedStringWithOptions:0] : nil;
 }
 
 - (void)setDirLightEnabled:(BOOL)enabled {

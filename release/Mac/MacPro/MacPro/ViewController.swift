@@ -1120,6 +1120,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     private var showMoveHint = true
     private var autoRotateOn = true
     private var partIsolateOn = true
+    private var meshOnlyOn = false
     private var hoverSelectOn = true
     private var hoverMeshId = -1
     private let leftSidebar = NSView()
@@ -1183,6 +1184,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         glView.translatesAutoresizingMaskIntoConstraints = false
         glView.faceCameraEnabled = autoRotateOn
         glView.partIsolateEnabled = partIsolateOn
+        glView.meshOnlyEnabled = meshOnlyOn
         view.addSubview(glView)
 
         hud.translatesAutoresizingMaskIntoConstraints = false
@@ -1262,6 +1264,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         glView.dragControlsLight = dragControlsLight
         glView.faceCameraEnabled = autoRotateOn
         glView.partIsolateEnabled = partIsolateOn
+        glView.meshOnlyEnabled = meshOnlyOn
         refreshButtonStates()
         refreshPanelButtons()
         applyPanelVisibility()
@@ -1397,7 +1400,11 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         isolate.identifier = NSUserInterfaceItemIdentifier("partIsolate")
         isolate.toolTip = "开启后其他零件透明，选中零件为黄色"
 
-        let center = NSStackView(views: [animPopup, explode, explodeSlider, sun, sunSlider, torch, torchSlider, lamp, lampSlider] + colorViews + [control, autoRotate, isolate])
+        let meshOnly = toggleButton("网格", action: #selector(onMeshOnly))
+        meshOnly.identifier = NSUserInterfaceItemIdentifier("meshOnly")
+        meshOnly.toolTip = "只显示右侧选中的网格，不使用选中高亮和透视效果"
+
+        let center = NSStackView(views: [animPopup, explode, explodeSlider, sun, sunSlider, torch, torchSlider, lamp, lampSlider] + colorViews + [control, autoRotate, isolate, meshOnly])
         center.orientation = .horizontal
         center.alignment = .centerY
         center.spacing = 6
@@ -2093,6 +2100,28 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             fileMenu.insertItem(.separator(), at: 4)
         }
 
+        let mcpMenu = NSMenu(title: "MCP")
+        let startMCPItem = NSMenuItem(title: "启动 MCP Server", action: #selector(startMCPServerMenu), keyEquivalent: "")
+        startMCPItem.target = self
+        mcpMenu.addItem(startMCPItem)
+        let stopMCPItem = NSMenuItem(title: "停止 MCP Server", action: #selector(stopMCPServerMenu), keyEquivalent: "")
+        stopMCPItem.target = self
+        mcpMenu.addItem(stopMCPItem)
+        mcpMenu.addItem(.separator())
+        let copyMCPAddressItem = NSMenuItem(title: "复制 MCP 地址", action: #selector(copyMCPAddressMenu), keyEquivalent: "")
+        copyMCPAddressItem.target = self
+        mcpMenu.addItem(copyMCPAddressItem)
+        let addressItem = NSMenuItem(title: "地址：http://127.0.0.1:17890/mcp", action: nil, keyEquivalent: "")
+        addressItem.isEnabled = false
+        mcpMenu.addItem(addressItem)
+        let mcpMenuItem = NSMenuItem(title: "MCP", action: nil, keyEquivalent: "")
+        mcpMenuItem.submenu = mcpMenu
+        if let fileIndex = mainMenu.items.firstIndex(where: { $0.title == "File" }) {
+            mainMenu.insertItem(mcpMenuItem, at: fileIndex + 1)
+        } else {
+            mainMenu.addItem(mcpMenuItem)
+        }
+
         if let viewMenu = mainMenu.item(withTitle: "View")?.submenu {
             let modelItem = NSMenuItem(title: "模型列表", action: #selector(toggleModelPanel), keyEquivalent: "")
             modelItem.target = self
@@ -2114,6 +2143,22 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
 
     @objc private func toggleMoveHint() {
         setMoveHintVisible(!showMoveHint)
+    }
+
+    @objc private func startMCPServerMenu() {
+        (NSApp.delegate as? AppDelegate)?.startMCPServer()
+        hud.stringValue = "MCP Server 已启动：127.0.0.1:17890/mcp"
+    }
+
+    @objc private func stopMCPServerMenu() {
+        (NSApp.delegate as? AppDelegate)?.stopMCPServer()
+        hud.stringValue = "MCP Server 已停止"
+    }
+
+    @objc private func copyMCPAddressMenu() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("http://127.0.0.1:17890/mcp", forType: .string)
+        hud.stringValue = "MCP 地址已复制"
     }
 
     @objc private func toggleHoverSelect() {
@@ -2144,6 +2189,14 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(startMCPServerMenu) {
+            menuItem.isEnabled = !((NSApp.delegate as? AppDelegate)?.isMCPServerRunning ?? false)
+            return true
+        }
+        if menuItem.action == #selector(stopMCPServerMenu) {
+            menuItem.isEnabled = (NSApp.delegate as? AppDelegate)?.isMCPServerRunning ?? false
+            return true
+        }
         if menuItem.action == #selector(toggleModelPanel) {
             menuItem.state = leftOpen ? .on : .off
             return true
@@ -2424,8 +2477,24 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
     }
 
     @objc private func onPartIsolate() {
+        if meshOnlyOn { return }
         partIsolateOn.toggle()
         glView.partIsolateEnabled = partIsolateOn
+        refreshButtonStates()
+        saveUIState()
+    }
+
+    @objc private func onMeshOnly() {
+        guard selectedMeshId >= 0 else {
+            hud.stringValue = "请先在右侧选择网格"
+            return
+        }
+        meshOnlyOn.toggle()
+        if meshOnlyOn {
+            partIsolateOn = false
+            glView.partIsolateEnabled = false
+        }
+        glView.meshOnlyEnabled = meshOnlyOn
         refreshButtonStates()
         saveUIState()
     }
@@ -2624,6 +2693,9 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         if defaults.object(forKey: "MacPro.partIsolateOn") != nil {
             partIsolateOn = defaults.bool(forKey: "MacPro.partIsolateOn")
         }
+        if defaults.object(forKey: "MacPro.meshOnlyOn") != nil {
+            meshOnlyOn = defaults.bool(forKey: "MacPro.meshOnlyOn")
+        }
         if defaults.object(forKey: "MacPro.hoverSelectOn") != nil {
             hoverSelectOn = defaults.bool(forKey: "MacPro.hoverSelectOn")
         }
@@ -2649,6 +2721,7 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         defaults.set(explodeFactor, forKey: "MacPro.explodeFactor")
         defaults.set(autoRotateOn, forKey: "MacPro.selectRotateOn")
         defaults.set(partIsolateOn, forKey: "MacPro.partIsolateOn")
+        defaults.set(meshOnlyOn, forKey: "MacPro.meshOnlyOn")
         defaults.set(hoverSelectOn, forKey: "MacPro.hoverSelectOn")
     }
 
@@ -2686,6 +2759,10 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
             isolate.isActive = partIsolateOn
             isolate.activeTitleColor = .white
         }
+        if let meshOnly = chip(id: "meshOnly") {
+            meshOnly.isActive = meshOnlyOn
+            meshOnly.activeTitleColor = .white
+        }
         for (i, chip) in colorChips.enumerated() {
             let selected = i == selectedColorIndex
             chip.layer?.borderWidth = selected ? 2 : 1
@@ -2710,5 +2787,113 @@ final class ViewController: NSViewController, NSTableViewDataSource, NSTableView
         holdTimer?.invalidate()
         holdTimer = nil
         holdTick = nil
+    }
+
+    // MARK: - MCP scene access
+
+    /// Snapshot exposed to the local MCP service. Geometry buffers are not
+    /// included yet; the C++ viewer currently exposes mesh names only.
+    func mcpSceneSnapshot() -> [[String: Any]] {
+        meshNames.enumerated().map { index, sourceName in
+            let record = partRecords[index] ?? PartRecord()
+            return [
+                "mesh_id": index,
+                "source_name": sourceName,
+                "name": record.info.isEmpty ? sourceName : record.info,
+                "part_id": record.partId,
+            ]
+        }
+    }
+
+    func mcpRenameMesh(meshID: Int, name: String) -> Result<String, Error> {
+        guard meshNames.indices.contains(meshID) else {
+            return .failure(NSError(domain: "MacProMCP", code: 1, userInfo: [NSLocalizedDescriptionKey: "Unknown mesh_id \(meshID)"]))
+        }
+        var record = partRecords[meshID] ?? PartRecord()
+        record.info = name
+        partRecords[meshID] = record
+        if let currentGlb { saveInfos(for: currentGlb) }
+        reloadPartList()
+        return .success("网格 \(meshID) 已命名为 \(name)")
+    }
+
+    func mcpSelectMesh(meshID: Int) -> Result<String, Error> {
+        guard meshNames.indices.contains(meshID) else {
+            return .failure(NSError(domain: "MacProMCP", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unknown mesh_id \(meshID)"]))
+        }
+        highlightPart(meshId: meshID)
+        return .success("已选中网格 \(meshID)")
+    }
+
+    func mcpModels() -> [[String: Any]] {
+        glbURLs.map { url in
+            ["model_id": url.path, "name": url.lastPathComponent, "path": url.path,
+             "mesh_count": url == currentGlb ? meshNames.count : 0, "is_current": url == currentGlb]
+        }
+    }
+
+    func mcpCurrentModel() -> [String: Any] {
+        ["model_id": currentGlb?.path ?? "", "name": currentGlb?.lastPathComponent ?? "",
+         "path": currentGlb?.path ?? "", "mesh_count": meshNames.count,
+         "selected_mesh_id": selectedMeshId, "meshes": mcpSceneSnapshot()]
+    }
+
+    func mcpMeshGeometry(meshID: Int, detail: String, maxVertices: Int) -> Result<String, Error> {
+        guard meshNames.indices.contains(meshID), let json = glView.meshGeometryJSON(meshID, detail: detail, maxVertices: maxVertices) else {
+            return .failure(NSError(domain: "MacProMCP", code: 10, userInfo: [NSLocalizedDescriptionKey: "Unknown mesh_id \(meshID)"]))
+        }
+        return .success(json)
+    }
+
+    func mcpPreview(meshID: Int?) -> Result<String, Error> {
+        if let meshID {
+            guard meshNames.indices.contains(meshID) else { return .failure(NSError(domain: "MacProMCP", code: 11, userInfo: [NSLocalizedDescriptionKey: "Unknown mesh_id \(meshID)"])) }
+            highlightPart(meshId: meshID)
+            meshOnlyOn = true
+            partIsolateOn = false
+            glView.partIsolateEnabled = false
+            glView.meshOnlyEnabled = true
+        }
+        guard let image = glView.previewPNGBase64() else { return .failure(NSError(domain: "MacProMCP", code: 12, userInfo: [NSLocalizedDescriptionKey: "Unable to capture preview"])) }
+        return .success("data:image/png;base64,\(image)")
+    }
+
+    func mcpRotate(dx: Float, dy: Float) -> Result<String, Error> {
+        glView.orbit(dx, dy: dy); glView.orbitEnd(); return .success("视角已旋转")
+    }
+
+    func mcpZoom(amount: Float) -> Result<String, Error> { glView.dolly(amount); return .success("视角已缩放") }
+
+    func mcpPan(x: Float, y: Float) -> Result<String, Error> {
+        glView.cameraPan(x); glView.cameraPanY(y); return .success("视角已平移")
+    }
+
+    func mcpResetView() -> Result<String, Error> {
+        guard let currentGlb else { return .failure(NSError(domain: "MacProMCP", code: 13, userInfo: [NSLocalizedDescriptionKey: "No current model"])) }
+        loadGlb(currentGlb, force: true); return .success("视角已恢复")
+    }
+
+    func mcpIsolate(meshID: Int) -> Result<String, Error> {
+        guard meshNames.indices.contains(meshID) else { return .failure(NSError(domain: "MacProMCP", code: 14, userInfo: [NSLocalizedDescriptionKey: "Unknown mesh_id \(meshID)"])) }
+        highlightPart(meshId: meshID); meshOnlyOn = true; partIsolateOn = false
+        glView.partIsolateEnabled = false; glView.meshOnlyEnabled = true; refreshButtonStates()
+        return .success("已独立显示网格 \(meshID)")
+    }
+
+    func mcpShowAll() -> Result<String, Error> {
+        meshOnlyOn = false; glView.meshOnlyEnabled = false; refreshButtonStates()
+        return .success("已恢复显示全部网格")
+    }
+
+    func mcpFillAnnotation(meshID: Int, partID: String, name: String) -> Result<String, Error> {
+        guard meshNames.indices.contains(meshID) else { return .failure(NSError(domain: "MacProMCP", code: 15, userInfo: [NSLocalizedDescriptionKey: "Unknown mesh_id \(meshID)"])) }
+        partRecords[meshID] = PartRecord(partId: partID, info: name)
+        highlightPart(meshId: meshID)
+        return .success("已填写网格 \(meshID) 的配件 ID 和名称")
+    }
+
+    func mcpSaveAnnotation(meshID: Int) -> Result<String, Error> {
+        guard meshNames.indices.contains(meshID), let currentGlb else { return .failure(NSError(domain: "MacProMCP", code: 16, userInfo: [NSLocalizedDescriptionKey: "No current mesh/model"])) }
+        saveInfos(for: currentGlb); return .success("网格 \(meshID) 的配件标注已保存")
     }
 }
